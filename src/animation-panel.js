@@ -115,6 +115,7 @@ function showTimelineClipMenu(event, clip, property) {
   });
   $('menuDeleteClip').onclick = editClip(() => remove());
   $('menuRippleDeleteClip').onclick = editClip(() => remove(true));
+  syncClipMenuEdits(clip, editClip);
   const deleteActions = $('menuDeleteAnimations');
   deleteActions.replaceChildren();
   for (const [label, slot] of removable) {

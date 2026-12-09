@@ -4609,6 +4609,7 @@ function renderTimeline() {
       if (key.at >= clip.start && key.at <= clip.end) lane?.append(scalarKeyframeDiamond(clip, key, scale, intensityKeyframes));
     }
   }
+  renderLaneGaps();
   syncDragView();
   syncCutMenu();
   syncTimelineRange();
@@ -4691,6 +4692,7 @@ function refresh() {
   else lyrics.removeAttribute('aria-describedby');
   syncFramecutSongSpecSelection(clip);
   renderTimeline();
+  syncTimelineEditButtons();
   syncBinUse();
   inspector();
   prewarmTransitions();
@@ -5043,6 +5045,12 @@ function split() {
   const clip = active();
   if (!canSplitClip(clip)) return;
   remember();
+  selected = splitClipAtPlayhead(clip).id;
+  refresh();
+}
+
+// Cuts `clip` at the playhead without recording history; returns the new right-hand clip.
+function splitClipAtPlayhead(clip) {
   const point = clip.start + time - clip.at;
   const right = { ...clip, id: id(), at: time, start: point };
   if (clip.background) right.background = { ...clip.background };
@@ -5063,8 +5071,7 @@ function split() {
   delete right.entrance;
   delete right.textIn;
   clips.splice(clips.indexOf(clip) + 1, 0, right);
-  selected = right.id;
-  refresh();
+  return right;
 }
 
 function clipLabelText(clip) {
@@ -5337,6 +5344,7 @@ $('lanes').onclick = event => {
   }
 };
 connectTimelineRange();
+connectTimelineEdit();
 connectTrackMixer();
 {
   const bar = document.querySelector('.timeline .toolbar');
@@ -5479,6 +5487,7 @@ window.addEventListener('keydown', event => {
     togglePlayback();
   } else if (event.key.toLowerCase() === 's') split();
   else if (event.key === 'Delete') remove();
+  else timelineEditKey(event);
 });
 window.addEventListener('resize', () => {
   if (!zoomChosen) fitZoom();

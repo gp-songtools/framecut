@@ -223,3 +223,95 @@ function applyDropPlan(list, moving, plan, magnet) {
     packClips(order);
   }
 }
+
+// Gaps between neighbouring clips on one video or audio lane (the empty space before the first clip is not a gap).
+// Each gap is { start, end, before, after }; `after` is the clip that starts the later run.
+function laneGaps(list, lane) {
+  const items = sortedLane(list, lane);
+  const gaps = [];
+  for (let index = 1; index < items.length; index++) {
+    const start = items[index - 1].at + tlLength(items[index - 1]);
+    if (items[index].at - start > trackEpsilon) gaps.push({ start, end: items[index].at, before: items[index - 1], after: items[index] });
+  }
+  return gaps;
+}
+
+// Closes one gap: every clip that starts at or after the gap's end moves left by its length. Returns the clips moved.
+function closeLaneGap(list, lane, gap) {
+  const size = gap.end - gap.start;
+  const moved = sortedLane(list, lane).filter(clip => clip.at >= gap.end - trackEpsilon);
+  for (const clip of moved) clip.at -= size;
+  return moved;
+}
+
+// Closes every gap on a lane, keeping the first clip where it is. Returns how many clips moved.
+function closeAllLaneGaps(list, lane) {
+  const items = sortedLane(list, lane);
+  let moved = 0;
+  let edge = items.length ? items[0].at + tlLength(items[0]) : 0;
+  for (let index = 1; index < items.length; index++) {
+    if (Math.abs(items[index].at - edge) > trackEpsilon) {
+      items[index].at = edge;
+      moved++;
+    }
+    edge = items[index].at + tlLength(items[index]);
+  }
+  return moved;
+}
+
+// Places a group of clips (pasted, duplicated or moved together) without overlaps. `others` are the clips already on the
+// timeline (without the group); `items` already hold their wanted at / videoTrack / audioTrack. Per lane:
+// - Title, Overlay and Effect lanes are left alone (they layer by design).
+// - Main video track (and audio lanes): a free spot stays put (the magnet always inserts); otherwise the group goes in as one
+//   block at a seam. `seam: 'after'` takes the first spot at or after the block start (paste), `'nearest'` the closest seam (drag).
+//   Later clips are pushed right just enough; with the magnet on the main track is then packed from 0.
+// - Overlay video track: an occupied spot moves the group to a new track above (lanes keep their relative order).
+function placeClipGroups(others, items, { magnet = false, seam = 'after' } = {}) {
+  const groups = new Map();
+  for (const item of items) {
+    const lane = overlapLane(item);
+    if (lane) (groups.get(lane) ?? groups.set(lane, []).get(lane)).push(item);
+  }
+  const rank = lane => lane === 'visual' ? 0 : isVideoTrackId(lane) ? Number(lane.slice(1)) : Infinity;
+  const lanes = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+  for (const lane of lanes) {
+    const group = groups.get(lane).sort(byStart);
+    const main = lane === 'visual';
+    const laneOthers = sortedLane(others, lane);
+    const occupied = group.some(item => overlapsAny(laneOthers, item.at, tlLength(item)));
+    if (!occupied && !(main && magnet)) continue;
+    if (isVideoTrackId(lane)) {
+      const track = newVideoTrackId([...others, ...items]);
+      for (const item of group) item.videoTrack = track;
+      continue;
+    }
+    const start = group[0].at;
+    const span = Math.max(...group.map(item => item.at + tlLength(item))) - start;
+    let slot;
+    let at;
+    if (seam === 'nearest') {
+      const found = nearestSeam(laneOthers, start);
+      slot = found.slot;
+      const pseudo = { at: 0, start: 0, end: span };
+      insertAtSeam(laneOthers, pseudo, found);
+      at = pseudo.at;
+    } else {
+      slot = laneOthers.findIndex(other => other.at + tlLength(other) > start + trackEpsilon);
+      if (slot < 0) slot = laneOthers.length;
+      else if (laneOthers[slot].at < start - trackEpsilon) slot++;
+      const gapStart = slot > 0 ? laneOthers[slot - 1].at + tlLength(laneOthers[slot - 1]) : 0;
+      at = Math.max(start, gapStart);
+      let edge = at + span;
+      for (let index = slot; index < laneOthers.length; index++) {
+        const push = edge - laneOthers[index].at;
+        if (push <= trackEpsilon) break;
+        laneOthers[index].at += push;
+        edge = laneOthers[index].at + tlLength(laneOthers[index]);
+      }
+    }
+    const shift = at - start;
+    for (const item of group) item.at += shift;
+    if (main && magnet) packClips([...laneOthers.slice(0, slot), ...group, ...laneOthers.slice(slot)]);
+  }
+  return items;
+}

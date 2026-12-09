@@ -159,3 +159,61 @@ test('fuzz: random drops never leave overlaps', () => {
     }
   }
 });
+
+test('gaps: laneGaps, closeLaneGap and closeAllLaneGaps', () => {
+  const a = clip(0, 2), b = clip(3, 1), c = clip(6, 2), other = clip(1, 1, { videoTrack: 'v1' });
+  const list = [c, a, b, other];
+  const gaps = call('laneGaps', list, 'visual');
+  assert.deepEqual(gaps.map(gap => [gap.start, gap.end, gap.before.id, gap.after.id]), [[2, 3, a.id, b.id], [4, 6, b.id, c.id]]);
+  assert.deepEqual(call('laneGaps', list, 'v1'), []);
+  call('closeLaneGap', list, 'visual', { start: 2, end: 3 });
+  assert.deepEqual(starts([a, b, c, other]), [[a.id, 0], [b.id, 2], [c.id, 5], [other.id, 1]]);
+  call('closeAllLaneGaps', list, 'visual');
+  assert.deepEqual([a.at, b.at, c.at, other.at], [0, 2, 3, 1]);
+  call('assertNoOverlaps', list);
+  const first = clip(5, 1), second = clip(9, 1);
+  assert.equal(call('closeAllLaneGaps', [first, second], 'visual'), 1);
+  assert.deepEqual([first.at, second.at], [5, 6]);
+});
+
+test('paste places a main-track group at the seam after the playhead and ripples later clips', () => {
+  const a = clip(0, 2), b = clip(2, 2), c = clip(4, 2);
+  const p1 = clip(2.5, 1), p2 = clip(3.5, 1);
+  call('placeClipGroups', [a, b, c], [p1, p2], { magnet: false, seam: 'after' });
+  assert.deepEqual([p1.at, p2.at], [4, 5]);
+  assert.deepEqual([a.at, b.at, c.at], [0, 2, 6]);
+  call('assertNoOverlaps', [a, b, c, p1, p2]);
+});
+
+test('paste into a free main-track gap stays put with the magnet off and packs with it on', () => {
+  const a = clip(0, 2), b = clip(10, 2), p = clip(4, 1);
+  call('placeClipGroups', [a, b], [p], { magnet: false });
+  assert.equal(p.at, 4);
+  const q = clip(4, 1);
+  call('placeClipGroups', [a, b], [q], { magnet: true });
+  assert.equal(q.at, 2);
+  assert.equal(b.at, 3);
+});
+
+test('paste onto an occupied overlay spot goes to a new track above; free spots keep their track', () => {
+  const o = clip(0, 4, { videoTrack: 'v1' });
+  const busy = clip(1, 1, { videoTrack: 'v1' }), free = clip(1, 1, { videoTrack: 'v2' });
+  call('placeClipGroups', [o], [busy, free], { magnet: false });
+  assert.equal(free.videoTrack, 'v2');
+  assert.equal(busy.videoTrack, 'v3');
+  call('assertNoOverlaps', [o, busy, free]);
+});
+
+test('paste onto an occupied audio lane ripple-inserts', () => {
+  const a = clip(0, 4, { track: 'audio' }), b = clip(4, 2, { track: 'audio' });
+  const p = clip(1, 2, { track: 'audio' });
+  call('placeClipGroups', [a, b], [p], {});
+  assert.equal(p.at, 4);
+  assert.equal(b.at, 6);
+});
+
+test('title clips are never moved by placement', () => {
+  const t = { id: 't', track: 'title', at: 1, start: 0, end: 3 }, p = { id: 'p', track: 'title', at: 1, start: 0, end: 3 };
+  call('placeClipGroups', [t], [p], {});
+  assert.equal(p.at, 1);
+});
