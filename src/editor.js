@@ -2657,7 +2657,7 @@ function notify(message) {
 }
 
 function snapshot() {
-  return { clips: structuredClone(clips), ratio: $('ratio').value, trackMix, selected, removedAssets: [...removedAssets.keys()] };
+  return { clips: structuredClone(clips), ratio: $('ratio').value, trackMix, selected, selection: [...selectedSet()], removedAssets: [...removedAssets.keys()] };
 }
 
 function remember(state = snapshot()) {
@@ -2675,6 +2675,7 @@ function history(from, to) {
   syncRemovedAssets(state.removedAssets ?? []);
   if (state.selected !== undefined && clips.some(clip => clip.id === state.selected)) selected = state.selected;
   else if (!clips.some(clip => clip.id === selected)) selected = null;
+  restoreSelection(state.selection ?? []);
   trackMix = state.trackMix ?? defaultTrackMix();
   setRatio(state.ratio);
   refresh();
@@ -4174,6 +4175,7 @@ function inspector() {
   name.className = 'clip-name';
   name.textContent = clip.track === 'title' ? 'Text overlay' : assets.get(clip.asset)?.name ?? clip.preset ?? effectPresetLabel(clip.effect);
   panel.append(name);
+  appendSelectionSummary(panel);
   if (canExtractAudio(clip)) {
     const extract = document.createElement('button');
     extract.type = 'button';
@@ -4517,11 +4519,13 @@ function renderTimeline() {
   for (const lane of document.querySelectorAll('.lane')) lane.replaceChildren();
   timelineWaveforms.length = 0;
   const effectRows = effectTrackRows();
+  const picked = selectedSet();
   for (const clip of clips) {
     const button = document.createElement('button');
     const asset = assets.get(clip.asset);
     button.className = 'clip ' + ({visual: 'picture', title: 'title-clip', audio: 'audio-clip', overlay: 'overlay-clip', effect: 'effect-clip'}[clip.track]);
-    if (selected === clip.id) button.classList.add('selected');
+    if (picked.has(clip.id)) button.classList.add('selected');
+    if (picked.size > 1 && selected === clip.id) button.classList.add('anchor');
     if (dragView?.id === clip.id) {
       button.classList.add('dragging');
     }
@@ -4769,6 +4773,7 @@ function dragClip(event, clip) {
   if (event.button !== 0) return;
   event.preventDefault();
   pause();
+  if (beginSelectionDrag(event, clip)) return;
   selected = clip.id;
   const state = snapshot();
   const origin = { ...clip };
@@ -5082,6 +5087,7 @@ function clipLabelText(clip) {
 function remove(ripple = false) {
   const removed = active();
   if (!removed) return;
+  if (selectedSet().size > 1) return removeSelected(ripple);
   remember();
   clips = clips.filter(clip => clip !== removed);
   if (ripple) {
@@ -5507,5 +5513,6 @@ connectProjectFiles();
 connectAutosave();
 connectFramecutSongSpec();
 connectPlaceClips();
+connectTimelineSelection();
 connectFramecutDrive();
 connectLyricsImport();

@@ -150,6 +150,7 @@ function connectTimelineRange() {
   };
   lanes.addEventListener('pointerdown', event => {
     if ((!rangeToolArmed && !event.shiftKey) || event.button !== 0 || rangeDrag || !duration()) return;
+    if (!rangeToolArmed && event.target.closest('.clip')) return; // Shift-click on a clip selects a range of clips
     const lane = event.target.closest('.lane, #ruler');
     if (!lane) return;
     event.preventDefault();
