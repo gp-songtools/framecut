@@ -105,7 +105,19 @@ function effectAudioAssets() {
 
 function flashStrengthAt(position, elapsed, visual, effectClip = visual) {
   const options = effectClip && presetOptions(effectClip, 'effect', effectClip.effect);
+  if (effectClip?.effect === 'Club Strobe') {
+    // Club Strobe needs the beat number and the time since the beat: encoded as (beat number + 1) + age (< 1 s).
+    const { age, index } = flashBeatInfo(position, elapsed, visual, .5);
+    return index + 1 + Math.min(age, .999);
+  }
   const decay = .24 * presetRatio(options, 'pulse');
+  const { age } = flashBeatInfo(position, elapsed, visual, .88);
+  return Math.max(0, 1 - age / decay) ** 2;
+}
+
+// Time since the last detected beat (Infinity before the first one) and how many beats came before it. Without
+// beat analysis it falls back to a steady tempo of one beat per `period` seconds.
+function flashBeatInfo(position, elapsed, visual, period) {
   for (const clip of [...clips.filter(item => item.track === 'audio'), visual]) {
     if (!clip || !layerOnScreen(clip, position)) continue;
     const sourceTime = clip.start + position - clip.at;
@@ -115,15 +127,17 @@ function flashStrengthAt(position, elapsed, visual, effectClip = visual) {
     const peaks = audioOnsets(asset).peaks;
     let previous = -Infinity;
     let foundBeat = false;
+    let index = -1;
     for (const peak of peaks) {
       if (peak < clip.start || peak >= clip.end || peak - previous < .65) continue;
       foundBeat = true;
       if (peak > sourceTime) break;
       previous = peak;
+      index++;
     }
-    if (foundBeat) return Math.max(0, 1 - (sourceTime - previous) / decay) ** 2;
+    if (foundBeat) return { age: sourceTime - previous, index: Math.max(0, index) };
   }
-  return Math.max(0, 1 - (elapsed % .88) / decay) ** 2;
+  return { age: elapsed % period, index: Math.floor(elapsed / period) };
 }
 
 // Black and White Flash colour: tone 0 is black, 100 is white, around 50 it alternates on the beat.
