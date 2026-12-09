@@ -121,6 +121,18 @@ header button,.drive-menu summary{white-space:nowrap}
 #placeClips,#placeClipsDrive{width:100%;min-height:36px;margin:0 0 var(--s-2)}
 #placeClipsHint{margin:0 0 var(--s-2);font-size:var(--fs-sm)}
 #placeClipsHint:empty{display:none}
+#removePlaced{width:100%;min-height:36px;margin:0 0 var(--s-2)}
+#removePlacedHint{margin:0 0 var(--s-2);font-size:var(--fs-sm)}
+#removePlacedHint:empty{display:none}
+.asset-item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:var(--s-1);align-items:center}
+.asset-item .asset{min-width:0}
+.asset-use{font-size:var(--fs-xs);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px;line-height:18px;width:max-content}
+.asset .asset-label{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow:hidden}
+.asset-label>span{max-width:100%}
+.asset-use[hidden]{display:none}
+.asset-remove{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;opacity:0}
+.asset-item:hover .asset-remove,.asset-item:focus-within .asset-remove,.asset-remove:focus-visible{opacity:1}
+@media (hover:none),(pointer:coarse){.asset-remove{opacity:1;width:36px;min-width:36px;height:36px;min-height:36px}.asset-item{grid-template-columns:minmax(0,1fr) 36px}}
 #exportElapsed{display:block;margin-top:var(--s-1);font-size:var(--fs-sm)}
 #zoomFit{padding:3px 10px;min-height:30px}
 #saveTimedLyrics{margin-bottom:var(--s-2)}
@@ -461,6 +473,8 @@ footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-item
 kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--line-ctl);box-shadow:inset 0 -1px 0 var(--line);border-radius:5px;background:var(--panel-2);color:var(--ink);font:700 var(--fs-xs)/18px var(--font-body);text-align:center}
 #status{flex:1 1 auto;color:var(--ink)}
 #status:empty{display:none}
+#autosaveStatus{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+#autosaveStatus:empty{display:none}
 .suite-links{display:flex;flex-wrap:wrap;gap:var(--s-1) var(--s-4)}
 .suite-links a{color:var(--accent);text-underline-offset:3px}
 
@@ -557,7 +571,7 @@ button{min-height:36px}
 <button type="button" role="tab" id="mediaTab-animations" data-tab="animations" aria-controls="mediaPane-animations" aria-selected="false" tabindex="-1">Animations</button>
 <button type="button" role="tab" id="mediaTab-transitions" data-tab="transitions" aria-controls="mediaPane-transitions" aria-selected="false" tabindex="-1">Transitions</button>
 </div>
-<div class="media-pane" id="mediaPane-media" role="tabpanel" aria-labelledby="mediaTab-media"><button id="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Import media</button><input id="file" type="file" accept="video/*,image/*,audio/*" multiple hidden><button id="placeClips" type="button" aria-describedby="placeClipsHint">Place clips…</button><button id="placeClipsDrive" type="button" hidden>Place clips from Drive…</button><p id="placeClipsHint" class="secondary" role="status" hidden></p><div class="bin" id="bin"></div>
+<div class="media-pane" id="mediaPane-media" role="tabpanel" aria-labelledby="mediaTab-media"><button id="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Import media</button><input id="file" type="file" accept="video/*,image/*,audio/*" multiple hidden><button id="placeClips" type="button" aria-describedby="placeClipsHint">Place clips…</button><button id="placeClipsDrive" type="button" hidden>Place clips from Drive…</button><p id="placeClipsHint" class="secondary" role="status" hidden></p><button id="removePlaced" type="button" aria-describedby="removePlacedHint">Remove placed clips</button><p id="removePlacedHint" class="secondary"></p><div class="bin" id="bin"></div>
 <section class="section" id="songSpecPanel" aria-label="Song spec">
   <div id="songSpecMount" class="spec-panel"></div>
   <p id="songSpecHelp" class="secondary" hidden></p>
@@ -606,8 +620,9 @@ button{min-height:36px}
 <div class="track-mixer video-track" data-mix-track="visual"><span class="track-name">Video</span><button class="track-mute" type="button" aria-label="Mute Video track" aria-pressed="false">Mute</button></div>
 <div class="track-mixer audio-track" data-mix-track="audio"><span class="track-name">Audio</span><button class="track-mute" type="button" aria-label="Mute Audio track" aria-pressed="false">Mute</button></div>
 </div><div class="scroll" id="scroll"><div class="lanes" id="lanes"><div class="ruler" id="ruler"></div><div class="lane" data-track="title"></div><div class="lane" data-track="overlay"></div><div class="lane" id="effectLane" data-track="effect"></div><div class="lane video" data-track="visual"></div><div class="lane" data-track="audio"></div><div id="timelineRange" class="timeline-range" aria-hidden="true" hidden></div><div class="playhead" id="playhead"></div><div class="snap-guide" id="snapGuide" aria-hidden="true" hidden></div></div></div></div></section>
-<footer class="foot"><ul class="hints" aria-label="Keyboard shortcuts"><li><kbd>Space</kbd> Play</li><li><kbd>S</kbd> Split</li><li><kbd>Delete</kbd> Delete clip</li><li><kbd>Ctrl</kbd> <kbd>Z</kbd> Undo</li><li><kbd>Shift</kbd> <kbd>Z</kbd> Fit</li><li><kbd>I</kbd> <kbd>O</kbd> Range start and end</li></ul><span id="status" role="status"></span><nav class="suite-links" aria-label="GP Song Tools"><a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a><a href="https://gp-songtools.github.io/toolsmenu/" target="_blank" rel="noopener">More GP Song Tools</a><a href="https://github.com/gp-songtools/framecut" target="_blank" rel="noopener">Source</a></nav></footer>
+<footer class="foot"><ul class="hints" aria-label="Keyboard shortcuts"><li><kbd>Space</kbd> Play</li><li><kbd>S</kbd> Split</li><li><kbd>Delete</kbd> Delete clip</li><li><kbd>Ctrl</kbd> <kbd>Z</kbd> Undo</li><li><kbd>Shift</kbd> <kbd>Z</kbd> Fit</li><li><kbd>I</kbd> <kbd>O</kbd> Range start and end</li></ul><span id="status" role="status"></span><span id="autosaveStatus" role="status" aria-live="polite"></span><nav class="suite-links" aria-label="GP Song Tools"><a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a><a href="https://gp-songtools.github.io/toolsmenu/" target="_blank" rel="noopener">More GP Song Tools</a><a href="https://github.com/gp-songtools/framecut" target="_blank" rel="noopener">Source</a></nav></footer>
 <dialog id="dialog" aria-labelledby="exportHeading"><h2 id="exportHeading">Export video</h2><p id="exportText" class="secondary" role="status" aria-live="polite">Render the timeline to a downloadable video. Keep this tab open during export.</p><p id="exportSummary" class="secondary"></p><label class="field">Format <select id="format"></select></label><label class="drive-export"><input id="exportToDrive" type="checkbox"> Save to Google Drive too</label><small class="drive-export-hint secondary">Also uploads the video to this song's exports folder in Google Drive.</small><progress id="progress" max="1" value="0" hidden></progress><output id="exportElapsed" class="mono secondary" hidden></output><div class="row" style="justify-content:flex-end;margin-top:16px"><button id="cancel">Cancel</button><button id="render" class="accent">Render video</button></div></dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmHeading"><h2 id="confirmHeading">Please confirm</h2><p id="confirmText"></p><div class="row" style="justify-content:flex-end;margin-top:16px"><button id="confirmCancel" type="button">Cancel</button><button id="confirmOk" type="button" class="accent">OK</button></div></dialog>
 <dialog id="placeDialog" aria-labelledby="placeHeading">
   <h2 id="placeHeading">Place clips</h2>
   <p id="placeZero" class="secondary"></p>
@@ -628,6 +643,12 @@ button{min-height:36px}
   <div id="placeResult" hidden></div>
   <input id="placeFiles" type="file" multiple accept="video/*,.mp4,.mov,.webm" hidden>
   <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="placeCancel" type="button">Cancel</button><button id="placeGo" type="button" class="accent">Place</button></div>
+</dialog>
+<dialog id="restoreDialog" aria-labelledby="restoreHeading">
+  <h2 id="restoreHeading">Restore your unsaved project?</h2>
+  <p id="restoreText" class="secondary"></p>
+  <p class="secondary">The recovery copy stays in this browser. Nothing is uploaded.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="restoreDiscard" type="button">Discard</button><button id="restoreConfirm" class="accent" type="button">Restore</button></div>
 </dialog>
 <dialog id="driveProjectsDialog" aria-labelledby="driveProjectsHeading">
   <h2 id="driveProjectsHeading">Open project from Drive</h2>

@@ -72,6 +72,7 @@ function saveProjectFile() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     savedProjectState = projectEditState();
+    markAutosaveClean();
     notify('Project file ready. Check your browser downloads.');
   } catch (error) {
     notify('Could not save project. ' + error.message);
@@ -236,9 +237,11 @@ async function openProjectFile(file) {
     installed = true;
     projectRevision++;
     undo.length = redo.length = 0;
+    releaseRemovedAssets();
     updateHistoryButtons();
     releaseProjectMedia(previousAssets, previousBackgrounds);
     savedProjectState = projectEditState();
+    markAutosaveClean();
     notify('Opened ' + (project.state.name.trim() || 'Untitled project') + '.');
   } catch (error) {
     notify('Could not open project. ' + error.message);

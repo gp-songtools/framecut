@@ -182,6 +182,7 @@ function saveProjectToDrive() {
     const existing = (await SongDrive.list(dir.id)).find(file => file.name === built.name);
     await uploadWithProgress(dir.id, built.name, built.blob, { mimeType: 'application/octet-stream', fileId: existing?.id });
     savedProjectState = editState;
+    markAutosaveClean();
     notify((existing ? 'Updated ' : 'Saved ') + built.name + ' in Google Drive (GP Song Tools / ' + folder.name + ' / projects).');
   });
 }

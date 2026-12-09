@@ -358,6 +358,25 @@ function renderPlaceResult(count, total, missing, notPlaced, lengthNotes, notes,
   group('Files that matched no scene:', unmatched);
 }
 
+async function removePlacedClips() {
+  const placed = clips.filter(clip => clip.specScene);
+  if (!placed.length) return;
+  const count = placed.length + (placed.length === 1 ? ' clip' : ' clips');
+  if (!await confirmDialog('Remove the ' + count + ' placed from the song spec? The media stays in the bin.',
+    'Remove ' + count, 'Remove placed clips')) return;
+  const left = clips.filter(clip => clip.specScene);
+  if (!left.length) return;
+  pause();
+  remember();
+  clips = clips.filter(clip => !clip.specScene);
+  if (left.some(clip => clip.track === 'visual') && $('magnet').getAttribute('aria-pressed') === 'true') {
+    packVideoTrack(videoTrackOrder());
+  }
+  if (!clips.some(clip => clip.id === selected)) selected = null;
+  refresh();
+  notify('Removed ' + count + ' placed from the song spec. Press Ctrl Z to undo.');
+}
+
 function connectPlaceClips() {
   $('placeFiles').onchange = () => {
     const files = [...$('placeFiles').files];
@@ -365,6 +384,7 @@ function connectPlaceClips() {
     if (files.length) startPlaceClips(files);
   };
   $('placeGo').onclick = runPlaceClips;
+  $('removePlaced').onclick = removePlacedClips;
   $('placeCancel').onclick = () => $('placeDialog').close();
   $('placeDialog').addEventListener('cancel', event => {
     if (placeState?.busy) event.preventDefault();

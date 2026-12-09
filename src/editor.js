@@ -1117,7 +1117,7 @@ function syncIncoming(entry, rawTarget, playing, rate = 1) {
   entry.target = target;
   entry.targetAt = performance.now();
   if (media.playbackRate !== rate) media.playbackRate = rate;
-  const tolerance = playing ? (entry.plain ? .035 : .08) : .025;
+  const tolerance = playing ? (entry.plain ? .055 : .08) : .025;
   if (Math.abs(media.currentTime - target) > tolerance && (!media.seeking || !playing && Math.abs(entry.seekTo - target) > tolerance)) {
     entry.seekTo = target;
     media.currentTime = target;
@@ -1179,8 +1179,9 @@ function rebuildTransitionCuts() {
     if (!next) continue;
     const setting = clip.transition && cutTransition(clip, next);
     if (!setting) {
-      // Plain cut: only the incoming clone is warmed (no outgoing side, no window).
-      if (assets.get(next.asset)?.type === 'video') transitionCuts.push({ plain: true, ws: next.at, we: next.at + 2, outEnd: -Infinity, inKey: 'in:' + next.id, inAsset: assets.get(next.asset),
+      // Plain cut: the incoming clip's element is pre-seeked in renderFrame when it is another asset. When both sides share
+      // one element (it must seek at the cut) the incoming clone is warmed (no outgoing side, no window).
+      if (assets.get(next.asset)?.type === 'video') transitionCuts.push({ plain: true, clone: next.asset === clip.asset, ws: next.at, we: next.at + 2, outEnd: -Infinity, inKey: 'in:' + next.id, inAsset: assets.get(next.asset),
         inAssetId: next.asset, inStart: next.start, inAt: Math.max(0, next.start - plainLead), outKey: '', outAsset: null, outAt: 0, stamp: next.id });
       continue;
     }
@@ -1203,7 +1204,7 @@ function updateIncomingWindow(position, fast = false, force = false) {
   const horizon = position + (fast ? 4 : 2);
   let found = 0;
   for (const cut of transitionCuts) {
-    if (cut.ws > horizon || cut.we < position) continue;
+    if (cut.ws > horizon || cut.we < position || cut.plain && !cut.clone) continue;
     const dist = cut.ws > position ? cut.ws - position : 0;
     if (found === incomingCap && dist >= nearDist[found - 1]) continue;
     let index = found < incomingCap ? found++ : found - 1;
@@ -2655,12 +2656,13 @@ function notify(message) {
 }
 
 function snapshot() {
-  return { clips: structuredClone(clips), ratio: $('ratio').value, trackMix, selected };
+  return { clips: structuredClone(clips), ratio: $('ratio').value, trackMix, selected, removedAssets: [...removedAssets.keys()] };
 }
 
 function remember(state = snapshot()) {
   undo.push(state);
   redo.length = 0;
+  scheduleAutosave();
 }
 
 function history(from, to) {
@@ -2669,6 +2671,7 @@ function history(from, to) {
   to.push(snapshot());
   const state = from.pop();
   clips = state.clips;
+  syncRemovedAssets(state.removedAssets ?? []);
   if (state.selected !== undefined && clips.some(clip => clip.id === state.selected)) selected = state.selected;
   else if (!clips.some(clip => clip.id === selected)) selected = null;
   trackMix = state.trackMix ?? defaultTrackMix();
@@ -2830,7 +2833,7 @@ function renderFrame(position, running = false, preciseSeek = false) {
       const wanted = visual.start + position - visual.at;
       const main = visibleAsset.media;
       trackPresented(main);
-      const ready = !main.seeking && main.readyState >= 2 && Math.abs((main.presentedTime ?? NaN) - wanted) <= (entry.plain ? 1 : 1.5) / 30;
+      const ready = !main.seeking && main.readyState >= 2 && Math.abs((main.presentedTime ?? NaN) - wanted) <= 1.5 / 30;
       if (handoffGood.id !== visual.id) Object.assign(handoffGood, { id: visual.id, count: 0 });
       handoffGood.count = ready && position - visual.at >= plainHold ? handoffGood.count + 1 : 0;
       if (handoffGood.count >= 3) {
@@ -3253,12 +3256,102 @@ function presetDropTarget(event, track) {
   return target && { target, highlight: 'cut-drop-target', mime: transitionDragType };
 }
 
+// Assets removed from the bin stay here so Undo can bring them back. History entries list the ids that were removed.
+const removedAssets = new Map();
+
+function syncRemovedAssets(gone) {
+  for (const [assetId, asset] of removedAssets) {
+    if (gone.includes(assetId)) continue;
+    assets.set(assetId, asset);
+    removedAssets.delete(assetId);
+  }
+  for (const assetId of gone) {
+    if (!assets.has(assetId)) continue;
+    removedAssets.set(assetId, assets.get(assetId));
+    assets.delete(assetId);
+  }
+  renderBin();
+}
+
+function releaseRemovedAssets() {
+  for (const [assetId, asset] of removedAssets) if (assetId !== 'demo') releaseMediaAsset(asset);
+  removedAssets.clear();
+}
+
+function assetFamily(assetId) {
+  const asset = assets.get(assetId);
+  return [assetId, ...[...assets].filter(([, other]) => asset && other.sourceVideo === asset).map(([key]) => key)];
+}
+
+function assetClips(assetId) {
+  const family = assetFamily(assetId);
+  return clips.filter(clip => family.includes(clip.asset));
+}
+
+function confirmDialog(message, okLabel, heading = 'Please confirm') {
+  const dialog = $('confirmDialog');
+  $('confirmHeading').textContent = heading;
+  $('confirmText').textContent = message;
+  $('confirmOk').textContent = okLabel;
+  return new Promise(resolve => {
+    let answer = false;
+    $('confirmOk').onclick = () => { answer = true; dialog.close(); };
+    $('confirmCancel').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => resolve(answer), { once: true });
+    dialog.showModal();
+    $('confirmCancel').focus();
+  });
+}
+
+async function removeAsset(assetId) {
+  const asset = assets.get(assetId);
+  if (!asset) return;
+  const used = assetClips(assetId);
+  if (used.length) {
+    const count = used.length + (used.length === 1 ? ' clip' : ' clips');
+    const ok = await confirmDialog(asset.name + ' is used by ' + count + ' on the timeline. Remove it and ' +
+      (used.length === 1 ? 'that clip?' : 'those clips?'), 'Remove media and ' + count, 'Remove media');
+    if (!ok || !assets.has(assetId)) return;
+  }
+  pause();
+  remember();
+  const family = assetFamily(assetId);
+  const gone = clips.filter(clip => family.includes(clip.asset));
+  const hadVisual = gone.some(clip => clip.track === 'visual');
+  clips = clips.filter(clip => !gone.includes(clip));
+  if (hadVisual && $('magnet').getAttribute('aria-pressed') === 'true') packVideoTrack(videoTrackOrder());
+  for (const key of family) {
+    removedAssets.set(key, assets.get(key));
+    assets.delete(key);
+  }
+  if (!clips.some(clip => clip.id === selected)) selected = null;
+  renderBin();
+  refresh();
+  notify('Removed ' + asset.name + (gone.length ? ' and ' + gone.length + (gone.length === 1 ? ' clip' : ' clips') : '') +
+    '. Press Ctrl Z to undo.');
+}
+
+function syncBinUse() {
+  const used = new Set(clips.map(clip => clip.asset));
+  for (const item of $('bin').querySelectorAll('.asset-item')) {
+    const inUse = assetFamily(item.dataset.asset).some(key => used.has(key));
+    item.querySelector('.asset-use').hidden = !inUse;
+  }
+  const placed = clips.filter(clip => clip.specScene).length;
+  $('removePlaced').disabled = !placed;
+  $('removePlacedHint').textContent = placed ? '' : 'No clips from the song spec are on the timeline.';
+  $('removePlaced').textContent = 'Remove placed clips' + (placed ? ' (' + placed + ')' : '');
+}
+
 function renderBin() {
   const bin = $('bin');
   bin.replaceChildren();
   const imports = Array.from(assets).filter(([, asset]) => !asset.sourceVideo);
   $('assetCount').textContent = imports.length + (imports.length === 1 ? ' item' : ' items');
   for (const [assetId, asset] of imports) {
+    const item = document.createElement('div');
+    item.className = 'asset-item';
+    item.dataset.asset = assetId;
     const button = document.createElement('button');
     button.className = 'asset';
     button.title = 'Add ' + asset.name + ' to timeline';
@@ -3275,15 +3368,36 @@ function renderBin() {
       placeholder.style.cssText = 'display:grid;place-items:center';
       button.append(placeholder);
     }
+    const label = document.createElement('span');
+    label.className = 'asset-label';
     const name = document.createElement('span');
     name.textContent = asset.name;
     name.title = asset.name;
+    const badge = document.createElement('span');
+    badge.className = 'asset-use';
+    badge.textContent = 'In use';
+    badge.hidden = true;
+    label.append(name, badge);
     const plus = document.createElement('span');
     plus.innerHTML = icon('plus');
-    button.append(name, plus);
+    button.append(label, plus);
     button.onclick = () => addAsset(assetId);
-    bin.append(button);
+    button.onkeydown = event => {
+      if (event.key !== 'Delete') return;
+      event.preventDefault();
+      removeAsset(assetId);
+    };
+    const trash = document.createElement('button');
+    trash.type = 'button';
+    trash.className = 'asset-remove plain';
+    trash.title = 'Remove ' + asset.name + ' from media';
+    trash.setAttribute('aria-label', 'Remove ' + asset.name + ' from media');
+    trash.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>';
+    trash.onclick = () => removeAsset(assetId);
+    item.append(button, trash);
+    bin.append(item);
   }
+  syncBinUse();
 }
 
 function keyframeCurveEditor(clip, key, next, easing, { field, seekKey, onWrite }) {
@@ -4480,6 +4594,7 @@ function refresh() {
   else lyrics.removeAttribute('aria-describedby');
   syncFramecutSongSpecSelection(clip);
   renderTimeline();
+  syncBinUse();
   inspector();
   prewarmTransitions();
   draw(Boolean(playback));
@@ -4977,6 +5092,7 @@ $('new').onclick = () => {
   seek(0);
   refresh();
   savedProjectState = projectEditState();
+  clearAutosave();
 };
 $('import').onclick = () => $('file').click();
 $('importOverlay').onclick = () => $('overlayFile').click();
@@ -5179,6 +5295,7 @@ connectBodySubjectPreview();
 connectAnimationClipboard();
 refresh();
 connectProjectFiles();
+connectAutosave();
 connectFramecutSongSpec();
 connectPlaceClips();
 connectFramecutDrive();
