@@ -1,0 +1,150 @@
+'use strict';
+
+// Every preset name is unique across Video effects, Body effects, Transitions, Animations and Text, so a preset that
+// is renamed or removed keeps working in saved projects, autosave and undo history through this one table.
+// Renaming or removing a preset requires an entry here (tests/presets.test.js checks that every target exists).
+// A value is the new name, or { name, options } when the old preset becomes a setting of the survivor.
+const LEGACY_PRESET_NAMES = (() => {
+  const directions = ['Left', 'Right', 'Up', 'Down'];
+  const family = (map, from, to) => { for (const direction of directions) map[from + ' ' + direction] = to + ' ' + direction; };
+  const effect = {
+    'Vibration Flash': 'Flash Vibration',
+    'Film Scratch': 'Film Scratches',
+    Afterimage: 'Ghost Trail',
+    'Big Eyes': 'Anime Eyes',
+    'Black flash': { name: 'Black and White Flash', options: { tone: 0 } },
+    'White flash': { name: 'Black and White Flash', options: { tone: 100 } },
+    'Digital Artifacts': 'Data Moshing',
+    'Oblique Blur': 'Motion Blur',
+    'Split Clone': 'Shadow Clone',
+    'Neon Outline': 'Body Neon Outline'
+  };
+  const transition = {
+    'Zoom In': 'Zoom Through', 'Zoom Out': 'Zoom Back', Flicker: 'Flicker Cut', 'RGB Split': 'RGB Split Cut', Whirl: 'Whirl Twist'
+  };
+  family(transition, 'Wipe', 'Sweep');
+  family(transition, 'Slide', 'Glide');
+  family(transition, 'Swipe', 'Streak');
+  const miniZoom = { name: 'Mini Zoom', options: { fade: 100 } };
+  const entrance = {
+    'Mini-Zoom + Fade': miniZoom, 'RGB Split': 'RGB Shift', Pendulum: 'Pendulum Swing', Strobe: 'Strobe Blink', Unfold: 'Vertical Unfold'
+  };
+  const exit = {
+    'Mini-Zoom + Fade': miniZoom, 'RGB Split': 'RGB Shift', 'Page Curl': 'Curl Away', Pendulum: 'Pendulum Swing', Strobe: 'Strobe Blink'
+  };
+  const combo = { '3D Zoom': '3D Zoom Pulse', Flip: 'Flip Over' };
+  const text = {
+    'Fade Character': 'Letter by Letter', Bounce: 'Bounce Text', 'Mask Reveal': 'Circle Reveal', Smoke: 'Smoke Text',
+    Flash: 'Flash Glow', 'RGB Split': 'RGB Split Text', Pixelate: 'Pixel Text', Scanlines: 'Scanline Text'
+  };
+  for (const direction of directions) text['Slide ' + direction] = 'Slide Text ' + direction;
+  const textIn = { ...text, 'Blur In': 'Blur Text In', 'Glitch In': 'Glitch Text In' };
+  const textOut = { ...text, 'Blur Out': 'Blur Text Out', 'Glitch Out': 'Glitch Text Out' };
+  const textLoop = {
+    Flicker: 'Flicker Loop', Strobe: 'Strobe Loop', Pendulum: 'Pendulum Loop', Wobble: 'Wobble Loop', Ripple: 'Letter Ripple'
+  };
+  return { effect, transition, entrance, exit, combo, textIn, textOut, textLoop };
+})();
+
+// Preset slots a clip can hold and the legacy table each one uses (title clips keep text names in entrance/exit too).
+function legacyKind(clip, slot) {
+  if (clip.track === 'title') return { entrance: 'textIn', fadeIn: 'textIn', exit: 'textOut', fadeOut: 'textOut' }[slot] ?? slot;
+  return { fadeIn: 'entrance', fadeOut: 'exit' }[slot] ?? slot;
+}
+
+function legacyPreset(kind, name) {
+  const hit = Object.hasOwn(LEGACY_PRESET_NAMES[kind] ?? {}, name) ? LEGACY_PRESET_NAMES[kind][name] : undefined;
+  return hit === undefined ? { name } : typeof hit === 'string' ? { name: hit } : hit;
+}
+
+function currentPresetName(kind, name) {
+  return typeof name === 'string' ? legacyPreset(kind, name).name : name;
+}
+
+// Rewrites old preset names on one clip in place (preset slots, per-preset settings, body effect adjustments).
+// Returns true when anything changed.
+function migrateClipPresets(clip) {
+  let changed = false;
+  const renameSlot = (slot, kind) => {
+    const old = clip[slot];
+    if (typeof old !== 'string') return;
+    const hit = legacyPreset(kind, old);
+    if (hit.name === old) return;
+    clip[slot] = hit.name;
+    changed = true;
+    if (!hit.options) return;
+    const options = clip.presetOptions?.[slot === 'fadeIn' ? 'entrance' : slot === 'fadeOut' ? 'exit' : slot]?.[hit.name];
+    const optionSlot = ['fadeIn', 'fadeOut'].includes(slot) ? (slot === 'fadeIn' ? 'entrance' : 'exit') : slot;
+    clip.presetOptions = { ...clip.presetOptions, [optionSlot]: { ...clip.presetOptions?.[optionSlot],
+      [hit.name]: { ...hit.options, ...options } } };
+  };
+  for (const slot of ['effect', 'entrance', 'exit', 'fadeIn', 'fadeOut', 'combo', 'textIn', 'textOut', 'textLoop']) {
+    renameSlot(slot, legacyKind(clip, slot));
+  }
+  if (typeof clip.transition?.type === 'string') {
+    const name = currentPresetName('transition', clip.transition.type);
+    if (name !== clip.transition.type) {
+      clip.transition = { ...clip.transition, type: name };
+      changed = true;
+    }
+  }
+  const options = clip.presetOptions;
+  if (options && typeof options === 'object') {
+    for (const [slot, byType] of Object.entries(options)) {
+      if (!byType || typeof byType !== 'object') continue;
+      const kind = legacyKind(clip, slot);
+      for (const old of Object.keys(byType)) {
+        const hit = legacyPreset(kind, old);
+        if (hit.name === old) continue;
+        // Settings saved under the old name carry over; settings already saved under the new name win.
+        byType[hit.name] = { ...hit.options, ...byType[old], ...byType[hit.name] };
+        delete byType[old];
+        changed = true;
+      }
+    }
+  }
+  const adjustments = clip.bodyEffectAdjustments;
+  if (adjustments && typeof adjustments === 'object') {
+    for (const old of Object.keys(adjustments)) {
+      const name = currentPresetName('effect', old);
+      if (name === old) continue;
+      adjustments[name] = { ...adjustments[old], ...adjustments[name] };
+      delete adjustments[old];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function migrateAllPresets(list) {
+  let changed = false;
+  for (const clip of list) if (clip && migrateClipPresets(clip)) changed = true;
+  return changed;
+}
+
+// Every preset a clip slot can hold today, by slot. Used by tests/presets.test.js and the uniqueness rule.
+function presetCatalog() {
+  const unique = list => [...new Set(list)];
+  const video = unique(['Cinematic', 'Stylize', 'Nightclub', ...trendingEffects, ...glitchVideoEffects, ...lightVideoEffects,
+    ...blurVideoEffects, ...retroVideoEffects, ...partyVideoEffects, ...textureVideoEffects, ...artisticVideoEffects,
+    ...splitVideoEffects, ...frameVideoEffects]);
+  const body = unique(subjectEffects);
+  const entrance = unique([...fadeAnimations, 'Black', 'White', ...motionAnimations, ...zoomAnimations, ...slideAnimations,
+    ...rotationAnimations, ...glitchAnimations, ...perspectiveAnimations, 'Lens Open']);
+  const exit = unique([...fadeAnimations, 'Black', 'White', ...motionAnimations, ...zoomExitAnimations, ...slideExitAnimations,
+    ...rotationExitAnimations, ...glitchExitAnimations, 'Lens Close']);
+  const textShared = [...textTypingPresets, ...textKineticPresets, ...textRevealPresets, ...textGlowPresets,
+    ...textPerspectivePresets, ...textGlitchPresets];
+  const textIn = unique([...textShared, 'Wipe In', 'Blur Text In', 'Glow In', 'Glitch Text In']);
+  const textOut = unique([...textShared, 'Wipe Out', 'Blur Text Out', 'Glitch Text Out']);
+  const textLoop = unique([...textLoopPresets, ...textJitterLoops, ...textSpinLoops, ...textWordColorLoops, ...textColorLoops]);
+  return {
+    // Per-slot lists (what a clip's preset can be).
+    slots: { effect: [...video, ...body, ...['Black and white', 'High contrast', 'Soft blur']], transition: unique(transitionTypes),
+      entrance, exit, combo: unique(comboTypes), textIn, textOut, textLoop },
+    // Families that share one namespace (In and Out are the same preset in two directions).
+    families: { 'Video effects': video, 'Body effects': body, Transitions: unique(transitionTypes),
+      'Animations In/Out': unique([...entrance, ...exit]), 'Animations Combo': unique(comboTypes),
+      'Text In/Out': unique([...textIn, ...textOut]), 'Text Loop': textLoop }
+  };
+}

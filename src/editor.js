@@ -29,9 +29,9 @@ const initial = [
     overlayKeys: [
       { at: 0, transform: { overlayX: 54, overlayY: 50, overlaySize: 124, overlayRotation: 0, overlayOpacity: 100 }, easing: 'Ease In/Out' },
       { at: 16, transform: { overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100 } }] },
-  { id: 'opening-title', track: 'title', text: 'Above the Clouds', at: 0, start: 0, end: 3.6, size: 68, textIn: 'Slide Up', textOut: 'Slide Up' },
+  { id: 'opening-title', track: 'title', text: 'Above the Clouds', at: 0, start: 0, end: 3.6, size: 68, textIn: 'Slide Text Up', textOut: 'Slide Text Up' },
   ...lyricLines.map(([at, end, text], index) => ({
-    id: 'lyric-' + index, track: 'title', text, at, start: 0, end: end - at, size: 44, textIn: 'Slide Up', textOut: 'Slide Up' })),
+    id: 'lyric-' + index, track: 'title', text, at, start: 0, end: end - at, size: 44, textIn: 'Slide Text Up', textOut: 'Slide Text Up' })),
   { id: 'demo-sparkles', track: 'overlay', preset: 'Sparkles', at: 4, start: 0, end: 4,
     overlayX: 88, overlayY: 20, overlaySize: 30, overlayRotation: 0, overlayOpacity: 100, overlayMotion: '' },
   { id: 'demo-glow', track: 'effect', effect: 'Light Leaks', at: 26, start: 0, end: 6 }
@@ -179,10 +179,6 @@ function fitZoom(full) {
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const active = () => clips.find(clip => clip.id === selected);
-const subjectEffects = ['Body Effects', 'AI Portrait', 'Magic Brush', ...outlineEffects, ...cloneTrailEffects, ...poseBodyEffects];
-const animatedEffects = ['Cinematic', 'Stylize', 'Nightclub', ...trendingEffects, ...glitchVideoEffects,
-  ...lightVideoEffects, ...blurVideoEffects, ...retroVideoEffects, ...partyVideoEffects, ...textureVideoEffects,
-  ...artisticVideoEffects, ...splitVideoEffects, ...frameVideoEffects, ...subjectEffects];
 const effects = {
   'Black and white': 'grayscale(1)',
   'High contrast': 'contrast(1.35) saturate(1.18)',
@@ -435,34 +431,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   target.restore();
 }
 const fades = { Black: '#000', White: '#fff' };
-const fadeAnimations = ['Opacity Fade', 'Dissolve', 'Blur', 'Focus'];
-const motionAnimations = ['Slide + Fade', 'Mini-Zoom + Fade'];
-const zoomAnimations = ['Zoom In', 'Zoom Out', 'Mini Zoom', 'Crystal Zoom', 'Bounce In', 'Elastic In', 'Pop In', 'Expand', 'Unfold'];
-const zoomExitAnimations = ['Zoom Out', 'Zoom In', 'Mini Zoom', 'Crystal Zoom', 'Bounce Out', 'Elastic Out',
-  'Pop Out', 'Shrink', 'Collapse', 'Fold Out'];
-const rotationAnimations = ['Rotate', 'Spin In', 'Spin Up', 'Flip', 'Page Turn', 'Fold In', 'Swing In', 'Pendulum'];
-const rotationExitAnimations = ['Rotate Out', 'Spin Out', 'Spin Down', 'Fall Down', 'Flip', 'Page Turn',
-  'Page Curl', 'Peel Off', 'Whirlwind', 'Swing Out', 'Pendulum'];
-const glitchAnimations = ['Vertical Shake', 'Horizontal Shake', 'Glitch In', 'RGB Split', 'Chromatic Aberration', 'Flicker', 'Strobe', 'Stretch In', 'Warp In'];
-const glitchExitAnimations = ['Vertical Shake', 'Horizontal Shake', 'Glitch Out', 'RGB Split',
-  'Chromatic Aberration', 'TV Off', 'Shatter', 'Pixelate Out', 'Flash Out', 'Flicker', 'Strobe',
-  'Stretch Out', 'Warp Out'];
 const pixelateBuffer = document.createElement('canvas').getContext('2d');
-const perspectiveAnimations = ['3D Zoom', 'Cube Flip', 'Tilt In', 'Slant In', 'Roll In'];
-const cameraCombos = ['3D Zoom', '3D Zoom Pro', 'Distort Left', 'Distort Right', 'Stretch and Distort', 'Pan Left', 'Pan Right', 'Train'];
-const rotationCombos = ['Spinning Top', 'Spin and Zoom', 'Spin Rise', 'Spin Fall', 'Flip', 'Roll',
-  'Twirl', 'Whirl', 'Ferris Wheel', 'Pirate Ship', 'Roller Coaster'];
-const splitCombos = ['Bisect', 'Split Vertical', 'Split Horizontal', 'Unfold', 'Enlarge'];
-const chainedCombos = ['Fade In + Zoom Out', 'Zoom In + Fade Out', 'Slide Left + Slide Right',
-  'Bounce In + Bounce Out', 'Spinning Top Left + Spinning Top Right'];
-const comboGroups = {
-  'Zoom and Bounce': ['Zoom', 'Bounce', 'Pendulum', 'Wobble', 'Rock Vertically', 'Rock Horizontally'],
-  '3D and Camera Movement': cameraCombos,
-  'Rotations & Spins': rotationCombos,
-  'Splits and Mirrors': splitCombos,
-  'Chained Combo Presets': chainedCombos
-};
-const comboTypes = Object.values(comboGroups).flat();
 const dissolveMask = document.createElement('canvas').getContext('2d');
 dissolveMask.canvas.width = 64;
 dissolveMask.canvas.height = 36;
@@ -508,7 +477,10 @@ function applyZoomAnimation(target, { type, edge, progress: t, alpha, options })
   if (type === 'Zoom In' || type === 'Zoom Out') {
     x = y = magnify ? 1 + .75 * (1 - alpha) : .45 + .55 * alpha;
   }
-  else if (type === 'Mini Zoom') x = y = .87 + .13 * alpha;
+  else if (type === 'Mini Zoom') {
+    x = y = .87 + .13 * alpha;
+    target.globalAlpha *= 1 - presetRatio(options, 'fade') * (1 - alpha);
+  }
   else if (type === 'Crystal Zoom') x = y = 1 + .44 * (1 - alpha);
   else if (type === 'Bounce In' || type === 'Bounce Out') {
     const bounce = 1 - Math.abs(Math.cos(t * Math.PI * 2.7)) * (1 - t) ** 2;
@@ -521,7 +493,7 @@ function applyZoomAnimation(target, { type, edge, progress: t, alpha, options })
   } else if (type === 'Expand') {
     x = Math.min(1, .08 + 1.2 * alpha);
     y = .08 + .92 * alpha ** 1.55;
-  } else if (type === 'Unfold') {
+  } else if (type === 'Vertical Unfold') {
     y = .035 + .965 * Math.sin(t * Math.PI / 2);
     shear = (1 - alpha) * .12;
   } else if (type === 'Shrink') {
@@ -620,7 +592,7 @@ function applyRotationEntrance(target, { type, progress, alpha, options }) {
     target.filter = 'brightness(' + (.65 + .35 * alpha) + ')';
     return;
   }
-  const hinged = type === 'Swing In' || type === 'Pendulum';
+  const hinged = type === 'Swing In' || type === 'Pendulum Swing';
   const pivotY = hinged ? h * .11 : h / 2;
   let angle;
   let scale = 1;
@@ -682,7 +654,7 @@ function applyRotationExit(target, { type, alpha, progress, options }) {
       pivot = h * .08;
       angle = -travel * Math.PI * .68;
       break;
-    case 'Pendulum':
+    case 'Pendulum Swing':
       pivot = h * .08;
       angle = Math.sin(travel * Math.PI * 3) * travel * 1.15;
       scale = 1 - .7 * travel;
@@ -719,11 +691,6 @@ function applyClipAnimation(target, animation) {
     const [x, y] = motionDirections[animation.direction];
     const distance = amount * presetRatio(animation.options, 'travel');
     target.translate(x * width * .32 * distance, y * height * .32 * distance);
-  } else if (animation.type === 'Mini-Zoom + Fade') {
-    const zoom = amount * presetRatio(animation.options, 'zoom');
-    const scale = 1 - .18 * zoom;
-    target.translate(width * zoom * .09, height * zoom * .09);
-    target.scale(scale, scale);
   } else if (animation.type === 'Blur' || animation.type === 'Focus') {
     const focus = animation.type === 'Focus';
     const radius = Math.min(width, height) * amount * (focus ? .032 : .056) * presetRatio(animation.options, 'radius');
@@ -765,23 +732,6 @@ function dissolveClipLayer(layer, alpha) {
   layer.restore();
 }
 const defaultFadeDuration = .5;
-const basicTransitions = ['Page Curl', 'Cross Dissolve', 'Luma Wipe'];
-const motionDirections = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
-const slideAnimations = ['Slide', 'Swipe', 'Push'].flatMap(family =>
-  Object.keys(motionDirections).map(direction => family + ' ' + direction));
-const slideExitAnimations = [
-  ...['Slide', 'Wipe', 'Swipe', 'Push'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
-  'Drop Out', 'Fly Out'
-];
-const motionPresets = [
-  ...['Wipe', 'Slide', 'Swipe'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
-  'Spin Clockwise', 'Spin Counterclockwise', 'Zoom In', 'Zoom Out', 'Whirl'
-];
-const cameraPresets = ['Vertical Blur', 'Shaky Inhale', 'Slow-Motion Blur'];
-const distortionPresets = ['RGB Glitch', 'RGB Split', 'Flicker'];
-const revealPresets = ['3D Cube', 'Mask Reveal', 'Transformation Cut'];
-const rhythmPresets = ['Speed Ramp', 'Beat Sync', 'AI-assisted'];
-const transitionTypes = [...basicTransitions, ...motionPresets, ...cameraPresets, ...distortionPresets, ...revealPresets, ...rhythmPresets];
 const tempoProgress = progress => progress - 1.8 * progress ** 2 * (1 - progress);
 const audioOnsetCache = new WeakMap();
 const sceneAnalysis = document.createElement('canvas');
@@ -816,7 +766,7 @@ function assetFeatures(asset) {
 function suggestedTransition(from, to) {
   if (!from || !to) return 'Cross Dissolve';
   if (Math.abs(from.luma - to.luma) > .22) return 'Luma Wipe';
-  if (Math.abs(from.color - to.color) > .35 || Math.abs(from.detail - to.detail) > .12) return 'Zoom In';
+  if (Math.abs(from.color - to.color) > .35 || Math.abs(from.detail - to.detail) > .12) return 'Zoom Through';
   return 'Cross Dissolve';
 }
 
@@ -1864,7 +1814,7 @@ function drawGlitchAnimation(target, image, { type, edge, alpha, seconds, progre
   if (edge === 'exit') target.globalAlpha *= clamp(progress * 2.5, 0, 1);
   const opacity = target.globalAlpha;
   const displacement = presetRatio(options, 'shift');
-  if (type === 'RGB Split' || type === 'Chromatic Aberration') {
+  if (type === 'RGB Shift' || type === 'Chromatic Aberration') {
     drawColorSeparation(target, image, amount, type === 'Chromatic Aberration', displacement);
     return;
   }
@@ -1895,7 +1845,7 @@ function drawGlitchAnimation(target, image, { type, edge, alpha, seconds, progre
     target.translate(w * (1 - x) / 2, h * (1 - y) / 2);
     target.scale(x, y);
   } else {
-    const strobe = type === 'Strobe';
+    const strobe = type === 'Strobe Blink';
     seconds *= presetRatio(options, 'speed');
     const wave = strobe ? Number((seconds * 2.8) % 1 < .32)
       : (.5 + .5 * Math.cos(seconds * 13 + Math.sin(seconds * 4) * .7)) ** 2;
@@ -2049,7 +1999,7 @@ function drawAnimationLayer(target, layer, animation) {
     drawGlitchAnimation(target, layer.canvas, animation);
   } else if (animation.type === 'Page Turn') {
     drawPageTurn(target, layer.canvas, animation.alpha);
-  } else if (animation.edge === 'exit' && (animation.type === 'Page Curl' || animation.type === 'Peel Off')) {
+  } else if (animation.edge === 'exit' && (animation.type === 'Curl Away' || animation.type === 'Peel Off')) {
     drawCurlExit(target, layer.canvas, animation);
   } else if (animation.edge === 'exit' && animation.type === 'Whirlwind') {
     drawWhirlwindExit(target, layer.canvas, animation);
@@ -2070,7 +2020,7 @@ function drawCameraCombo(target, image, type, progress, options) {
   const beat = Math.sin(progress * Math.PI);
   const phase = progress * Math.PI * 2;
   const travel = presetRatio(options, 'travel');
-  if (type === '3D Zoom' || type === '3D Zoom Pro') {
+  if (type === '3D Zoom Pulse' || type === '3D Zoom Pro') {
     const pro = type === '3D Zoom Pro';
     const angle = pro ? -.58 + smooth * 1.06 : -.24 * (1 - smooth);
     const camera = w * 2.4;
@@ -2164,7 +2114,7 @@ function drawRotationCombo(target, image, type, progress, options) {
     y = sign * h * .49 * (smooth - .5);
     rotation = sign * phase * 1.1;
     sx = sy = .82 + .12 * Math.sin(progress * Math.PI);
-  } else if (type === 'Flip') {
+  } else if (type === 'Flip Over') {
     sx = Math.cos(phase * 2);
     sy = .89 + .11 * Math.abs(sx);
     target.filter = 'brightness(' + (.69 + .31 * Math.max(0, sx)) + ')';
@@ -2391,14 +2341,14 @@ function drawMotionTransition(type, progress, context, layer) {
     const travelY = Math.round(y * h * p);
     const incomingX = travelX - x * w;
     const incomingY = travelY - y * h;
-    if (family === 'Wipe') {
+    if (family === 'Sweep') {
       const width = x ? Math.abs(travelX) : w;
       const height = y ? Math.abs(travelY) : h;
       context.beginPath();
       context.rect(x < 0 ? w - width : 0, y < 0 ? h - height : 0, width, height);
       context.clip();
       context.drawImage(layer, 0, 0);
-    } else if (family === 'Slide') {
+    } else if (family === 'Glide') {
       context.drawImage(context.canvas, travelX, travelY);
       context.drawImage(layer, incomingX, incomingY);
     } else {
@@ -2420,7 +2370,7 @@ function drawMotionTransition(type, progress, context, layer) {
   }
 
   const spin = family === 'Spin';
-  const scale = spin ? .55 + .45 * p : direction === 'In' ? .55 + .45 * p : 1.65 - .65 * p;
+  const scale = spin ? .55 + .45 * p : direction === 'Through' ? .55 + .45 * p : 1.65 - .65 * p;
   context.globalAlpha = p;
   context.translate(w / 2, h / 2);
   if (spin) context.rotate((direction === 'Clockwise' ? 1 : -1) * p * Math.PI * 2);
@@ -2585,12 +2535,12 @@ function drawTransition(type, progress, context, transitionContext, { beat = .62
     drawCameraTransition(type, progress, context, transitionLayer);
   } else if (revealPresets.includes(type)) {
     drawRevealTransition(type, progress, context, transitionContext);
-  } else if (type === 'RGB Split') {
+  } else if (type === 'RGB Split Cut') {
     context.globalAlpha = progress;
     context.drawImage(transitionLayer, 0, 0);
     context.globalAlpha = 1;
     drawAnimatedEffect(context, 'RGB Split', progress, Math.sin(progress * Math.PI));
-  } else if (type === 'Flicker') {
+  } else if (type === 'Flicker Cut') {
     const pulse = Math.sin(progress * Math.PI);
     context.globalAlpha = clamp(progress + Math.sin(progress * Math.PI * 6) * pulse * .32, 0, 1);
     context.drawImage(transitionLayer, 0, 0);
@@ -2695,6 +2645,7 @@ function history(from, to) {
   pause();
   to.push(snapshot());
   const state = from.pop();
+  migrateAllPresets(state.clips);
   clips = state.clips;
   syncRemovedAssets(state.removedAssets ?? []);
   if (state.selected !== undefined && clips.some(clip => clip.id === state.selected)) selected = state.selected;
@@ -3199,7 +3150,8 @@ function renderPresets() {
     const label = document.createElement('span');
     label.textContent = kind === 'effect' ? effectPresetLabel(type) : type;
     tile.append(preview, label);
-    const panel = kind === 'effect' ? (trendingEffects.includes(type) ? 'trendingEffectPresets'
+    const panel = kind === 'effect' ? (photoEffects.includes(type) ? 'photoEffectPresets'
+      : trendingEffects.includes(type) ? 'trendingEffectPresets'
       : glitchVideoEffects.includes(type) ? 'glitchEffectPresets'
       : lightVideoEffects.includes(type) ? 'lightEffectPresets'
       : blurVideoEffects.includes(type) ? 'blurEffectPresets'
@@ -3241,6 +3193,7 @@ function renderPresets() {
       else notify('Drag the preset onto a cut, or select the clip before a cut.');
     });
   }
+  $('photoEffectsGroup').hidden = !photoEffects.length;
   for (const effect of animatedEffects) {
     const isSubject = subjectEffects.includes(effect);
     const paint = (output, elapsed) => {
@@ -4286,8 +4239,7 @@ function inspector() {
       const select = document.createElement('select');
       select.add(new Option('None', ''));
       for (const option of Object.keys(options)) {
-        const name = option === 'Neon Outline' ? 'Neon Outline (Body)' : option;
-        select.add(new Option(name, option));
+        select.add(new Option(option, option));
       }
       select.value = clip[property] ?? '';
       select.onchange = () => {
@@ -4713,6 +4665,7 @@ function updateHistoryButtons() {
 
 function refresh() {
   // The one place that keeps video and audio lanes overlap-free, whichever edit got us here.
+  migrateAllPresets(clips);
   normalizeVideoTracks(clips);
   resolveAllTracks(clips);
   const liveTracks = usedVideoTracks(clips);

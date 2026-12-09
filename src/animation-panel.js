@@ -196,14 +196,14 @@ function animationGroups(property, clip) {
       ['Typography & Character By Character', textTypingPresets],
       ['Kinetic and Bouncy', textKineticPresets],
       ['Slides and Reveals', [...textRevealPresets.slice(0, 4), wipe, ...textRevealPresets.slice(4)]],
-      ['Blurs and Glows', [...(property === 'textIn' ? ['Blur In', 'Glow In'] : ['Blur Out']), ...textGlowPresets]],
+      ['Blurs and Glows', [...(property === 'textIn' ? ['Blur Text In', 'Glow In'] : ['Blur Text Out']), ...textGlowPresets]],
       ['3D and Perspective', textPerspectivePresets],
-      ['Glitch & Distortion', [property === 'textIn' ? 'Glitch In' : 'Glitch Out', ...textGlitchPresets]]
+      ['Glitch & Distortion', [property === 'textIn' ? 'Glitch Text In' : 'Glitch Text Out', ...textGlitchPresets]]
     ];
   }
   if (property === 'combo') return Object.entries(comboGroups);
   const fades = property === 'exit'
-    ? ['Fades & Blurs', ['Opacity Fade', 'Blur', 'Focus', 'Black', 'White', 'Dissolve', 'Mini-Zoom + Fade']]
+    ? ['Fades & Blurs', ['Opacity Fade', 'Blur', 'Focus', 'Black', 'White', 'Dissolve']]
     : ['Fades and Dissolves', [...fadeAnimations, 'Black', 'White']];
   const groups = [fades];
   const image = isImageAnimationClip(clip);
@@ -226,7 +226,9 @@ function animationLabel(property, type) {
   if (type === 'Opacity Fade') return leaving ? 'Fade Out (opacity)' : 'Fade in (opacity)';
   if (type === 'Dissolve' && property === 'exit') return 'Dissolve Out';
   if (type === 'Blur' || type === 'Focus') return type + (leaving ? ' Out' : ' In');
-  if (leaving && (type === 'Wave In' || type === 'Drop In')) return type.replace(/ In$/, ' Out');
+  // Text 'Drop In' leaves as 'Text Drop Out' so it never shares a tile label with the video exit 'Drop Out'.
+  if (leaving && type === 'Drop In') return 'Text Drop Out';
+  if (leaving && type === 'Wave In') return 'Wave Out';
   return type;
 }
 

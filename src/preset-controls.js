@@ -4,6 +4,8 @@ const percentControl = (label, min = 0, max = 250, initial = 100) => ({ label, m
 const presetControls = {
   speed: percentControl('Speed (%)', 0, 300),
   pulse: percentControl('Flash decay (%)', 25, 250),
+  tone: percentControl('Flash colour (0 black, 50 both, 100 white)', 0, 100, 50),
+  fade: percentControl('Fade (%)', 0, 100, 0),
   movement: percentControl('Motion amount (%)', 10, 175),
   shift: percentControl('Displacement (%)'),
   radius: percentControl('Blur radius (%)'),
@@ -75,17 +77,16 @@ const weatherParticleEffects = ['Rain', 'Snow', 'Sparks', 'Embers', 'Cherry Blos
 const screenGridEffects = ['2-Screen', '3-Screen', '4-Screen', '9-Grid'];
 const animatedEffectFields = {
   'Camera Shake': ['movement'], 'Playful Pendulum': ['movement'], 'Rebound Swing': ['movement'],
-  'Flash Vibration': ['movement'], 'Vibration Flash': ['movement'], 'Beat Zoom': ['movement'],
+  'Flash Vibration': ['movement'], 'Beat Zoom': ['movement'], 'Black and White Flash': ['tone'],
   'RGB Split': ['shift'], VHS: ['shift', 'pitch', 'density'], Pixelate: ['pixel'], Scanlines: ['pitch'],
   'TV Static': ['pixel'], 'Signal Loss': ['shift'], 'Chromatic Screen Tear': ['shift'],
-  'Wave Distortion': ['shift'], Ripple: ['shift'], Liquid: ['shift'], 'Digital Artifacts': ['shift', 'density'],
-  'Data Moshing': ['shift', 'density'], 'Cyberpunk Glitch': ['shift', 'density'],
+  'Wave Distortion': ['shift'], Ripple: ['shift'], Liquid: ['shift'], 'Data Moshing': ['shift', 'density'], 'Cyberpunk Glitch': ['shift', 'density'],
   'Lens Flare': ['glow'], Bloom: ['radius'], 'Soft Glow': ['radius'], 'Chromatic Glow': ['radius', 'shift'],
   Bokeh: ['glow', 'density'], 'Neon Edge': ['edge', 'hue'],
   Vignette: ['focus'], 'Tilt Shift': ['radius'], 'Focus Pull': ['radius'], 'Smart Sharpen': ['edge'], 'Edge Glow': ['edge'],
   Fisheye: ['shift'], 'Wide Angle': ['shift'],
   'Film Grain': ['grain'], '1998': ['grain'], 'Super 8': ['grain', 'density'], 'Old Film': ['density'],
-  'Kodak/Fuji Film Emulations': ['grain', 'grade'], 'Film Scratches': ['density'], 'Film Scratch': ['density'],
+  'Kodak/Fuji Film Emulations': ['grain', 'grade'], 'Film Scratches': ['density'],
   Dust: ['density'], DV: ['shift'], 'Fault Cassette': ['shift'], 'Vintage TV': ['pitch'], Sepia: ['sepia'],
   'Color Negative': ['saturation'], 'Paper Texture': ['density'], 'CRT Grid': ['pitch'], Fog: ['density'], Smoke: ['density'],
   Cartoon: ['levels', 'edge'], 'Comic Book': ['levels', 'edge'], 'Pencil Sketch': ['edge'], 'Ink Outline': ['edge'],
@@ -95,7 +96,7 @@ const animatedEffectFields = {
   'Rounded Corners': ['corner'], Cinematic: ['saturation'], Stylize: ['levels'], Nightclub: ['glow']
 };
 const staticVideoEffects = ['Color Negative', 'Sepia', 'Smart Sharpen', 'Vignette', 'Fisheye', 'Wide Angle', 'Lens Blur',
-  'Gaussian Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Oblique Blur', 'Pixelate', 'Bloom', 'Soft Glow',
+  'Gaussian Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Motion Blur', 'Pixelate', 'Bloom', 'Soft Glow',
   'Paper Texture', 'Cartoon', 'Comic Book', 'Pencil Sketch',
   'Ink Outline', 'Watercolor', 'Oil Painting', 'Posterize', 'Mirror', 'Letterbox', 'Polaroid Frame', 'Rounded Corners', 'Edge Glow',
   ...screenGridEffects];
@@ -105,7 +106,7 @@ function videoEffectControlNames(effect) {
   const names = [...(animatedEffectFields[effect] ?? [])];
   if (screenGridEffects.includes(effect)) names.push('gap');
   if (weatherParticleEffects.includes(effect)) names.push('density', 'particle');
-  if (['Oblique Blur', 'Gaussian Blur', 'Motion Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Lens Blur'].includes(effect)) names.push('radius');
+  if (['Gaussian Blur', 'Motion Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Lens Blur'].includes(effect)) names.push('radius');
   if (beatFlashEffects.includes(effect)) names.push('pulse');
   else if (!staticVideoEffects.includes(effect)) names.push('speed');
   return names;
@@ -140,41 +141,42 @@ function visualClipFilter(clip) {
 function animationControlNames(slot, type) {
   if (slot === 'textLoop') {
     if (textSpinLoops.includes(type)) return type === 'Spin' ? ['speed'] : ['speed', 'movement'];
-    return textColorLoops.includes(type) || ['Flicker', 'Strobe', 'Glitch Loop'].includes(type) ? ['speed'] : ['speed', 'movement'];
+    return textColorLoops.includes(type) || ['Flicker Loop', 'Strobe Loop', 'Glitch Loop'].includes(type) ? ['speed'] : ['speed', 'movement'];
   }
   if (slot === 'combo') {
     if (['Bisect', 'Split Horizontal', 'Split Vertical'].includes(type)) return ['pace', 'split'];
     if (type === 'Unfold') return ['pace', 'fold'];
     if (['Pan Left', 'Pan Right', 'Train'].includes(type)) return ['pace', 'travel'];
-    if (['Zoom', 'Enlarge', '3D Zoom', '3D Zoom Pro'].includes(type)) return ['pace', 'zoom'];
+    if (['Zoom', 'Enlarge', '3D Zoom Pulse', '3D Zoom Pro'].includes(type)) return ['pace', 'zoom'];
     if (['Bounce', 'Pendulum', 'Wobble', 'Rock Vertically', 'Rock Horizontally'].includes(type)) return ['pace', 'movement'];
-    if (rotationCombos.includes(type) && type !== 'Flip') return ['pace', 'turn'];
+    if (rotationCombos.includes(type) && type !== 'Flip Over') return ['pace', 'turn'];
     return ['pace'];
   }
   if (slot === 'textIn' || slot === 'textOut') {
     if (textTypingPresets.includes(type)) return ['pace', 'stagger'];
     if (textKineticPresets.includes(type)) return ['pace', 'movement'];
-    if (['Blur In', 'Blur Out'].includes(type)) return ['pace', 'radius'];
-    if (type === 'Smoke') return ['pace', 'glow', 'smokeDensity', 'tint'];
+    if (['Blur Text In', 'Blur Text Out'].includes(type)) return ['pace', 'radius'];
+    if (type === 'Smoke Text') return ['pace', 'glow', 'smokeDensity', 'tint'];
     if (type === 'Flame') return ['pace', 'glow', 'flameIntensity', 'tint'];
-    if (['Glow In', 'Ink Bleed', 'Flash', 'Neon Flicker'].includes(type)) return ['pace', 'glow', 'tint'];
-    if (['Glitch In', 'Glitch Out', 'RGB Split'].includes(type)) return ['pace', 'shift'];
-    if (type === 'Pixelate') return ['pace', 'pixel'];
-    if (type === 'Scanlines') return ['pace', 'pitch'];
+    if (['Glow In', 'Ink Bleed', 'Flash Glow', 'Neon Flicker'].includes(type)) return ['pace', 'glow', 'tint'];
+    if (['Glitch Text In', 'Glitch Text Out', 'RGB Split Text'].includes(type)) return ['pace', 'shift'];
+    if (type === 'Pixel Text') return ['pace', 'pixel'];
+    if (type === 'Scanline Text') return ['pace', 'pitch'];
     if (type === 'Static') return ['pace', 'density'];
-    if (['Slide Up', 'Slide Down', 'Slide Left', 'Slide Right'].includes(type)) return ['pace', 'travel'];
+    if (['Slide Text Up', 'Slide Text Down', 'Slide Text Left', 'Slide Text Right'].includes(type)) return ['pace', 'travel'];
     return ['pace'];
   }
   if (type === 'Lens Open' || type === 'Lens Close') return ['pace', 'blades'];
   if (type === 'Fold In' || type === 'Fold Out') return ['pace', 'fold'];
-  if (type === 'Page Curl' || type === 'Peel Off') return ['pace', 'curl'];
+  if (type === 'Curl Away' || type === 'Peel Off') return ['pace', 'curl'];
   if (type === 'Blur' || type === 'Focus') return ['pace', 'radius'];
   if (type === 'Pixelate Out') return ['pace', 'pixel'];
-  if (['Glitch In', 'Glitch Out', 'RGB Split', 'Chromatic Aberration', 'Warp In', 'Warp Out', 'Shatter', 'Vertical Shake', 'Horizontal Shake'].includes(type)) return ['pace', 'shift'];
-  if (type === 'Strobe' || type === 'Flicker') return ['pace', 'speed'];
-  if (type === 'Mini-Zoom + Fade' || [...zoomAnimations, ...zoomExitAnimations].includes(type)) return ['pace', 'zoom'];
+  if (['Glitch In', 'Glitch Out', 'RGB Shift', 'Chromatic Aberration', 'Warp In', 'Warp Out', 'Shatter', 'Vertical Shake', 'Horizontal Shake'].includes(type)) return ['pace', 'shift'];
+  if (type === 'Strobe Blink' || type === 'Flicker') return ['pace', 'speed'];
+  if (type === 'Mini Zoom') return ['pace', 'zoom', 'fade'];
+  if ([...zoomAnimations, ...zoomExitAnimations].includes(type)) return ['pace', 'zoom'];
   if (type.startsWith('Slide ') || type.startsWith('Push ') || ['Drop Out', 'Fly Out'].includes(type)) return ['pace', 'travel'];
-  if (['Rotate', 'Spin In', 'Spin Up', 'Swing In', 'Pendulum', 'Rotate Out', 'Spin Out', 'Spin Down', 'Swing Out', 'Fall Down'].includes(type)) {
+  if (['Rotate', 'Spin In', 'Spin Up', 'Swing In', 'Pendulum Swing', 'Rotate Out', 'Spin Out', 'Spin Down', 'Swing Out', 'Fall Down'].includes(type)) {
     return ['pace', 'turn'];
   }
   return ['pace'];

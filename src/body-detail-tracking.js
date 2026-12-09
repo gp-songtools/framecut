@@ -1,7 +1,7 @@
 'use strict';
 
 const faceDetailEffects = new Set(['Laser Eyes', 'Red Eyes', 'Ice Breath', 'Angel Halo', 'Big Head', 'Bobblehead',
-  'Big Eyes', 'Anime Eyes', 'Pixel Face', 'Emoji Face', 'Glitch Head', '3D Sunglasses', 'Neon Mask']);
+  'Anime Eyes', 'Pixel Face', 'Emoji Face', 'Glitch Head', '3D Sunglasses', 'Neon Mask']);
 const handDetailEffects = new Set(['Lightning Hands', 'Electric Shock']);
 const bodyDetailModels = {};
 const bodyDetailLoads = {};

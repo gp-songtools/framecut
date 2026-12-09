@@ -1,17 +1,17 @@
 'use strict';
 
 const textTypingPresets = ['Typewriter', 'Typewriter Vintage', 'Word by Word', 'Letter by Letter',
-  'Fade Character', 'Bounce Character', 'Wave In', 'Random Fade', 'Decoder/Matrix'];
-const textKineticPresets = ['Pop Up', 'Spring', 'Bounce', 'Elastic', 'Drop In', 'Stamp', 'Smash', 'Thump', 'Jelly', 'Rubber Band'];
-const textRevealPresets = ['Slide Up', 'Slide Down', 'Slide Left', 'Slide Right',
-  'Mask Reveal', 'Line Reveal', 'Split Reveal', 'Curtain Open', 'Box Reveal'];
-const textGlowPresets = ['Evaporate', 'Smoke', 'Ink Bleed', 'Flash', 'Neon Flicker', 'Flame'];
+  'Bounce Character', 'Wave In', 'Random Fade', 'Decoder/Matrix'];
+const textKineticPresets = ['Pop Up', 'Spring', 'Bounce Text', 'Elastic', 'Drop In', 'Stamp', 'Smash', 'Thump', 'Jelly', 'Rubber Band'];
+const textRevealPresets = ['Slide Text Up', 'Slide Text Down', 'Slide Text Left', 'Slide Text Right',
+  'Circle Reveal', 'Line Reveal', 'Split Reveal', 'Curtain Open', 'Box Reveal'];
+const textGlowPresets = ['Evaporate', 'Smoke Text', 'Ink Bleed', 'Flash Glow', 'Neon Flicker', 'Flame'];
 const textPerspectivePresets = ['Flip Up', 'Flip Down', '3D Rotate', 'Tumble', 'Swing Down', 'Hinged Drop'];
-const textGlitchPresets = ['RGB Split', 'Pixelate', 'Scanlines', 'Static'];
+const textGlitchPresets = ['RGB Split Text', 'Pixel Text', 'Scanline Text', 'Static'];
 const textPixelLayers = new WeakMap();
-const textLoopPresets = ['Wave', 'Float', 'Hover', 'Breathe', 'Pulse', 'Heartbeat', 'Ripple'];
-const textJitterLoops = ['Shake', 'Jitter', 'Tremble', 'Vibrate', 'Glitch Loop', 'Flicker', 'Strobe'];
-const textSpinLoops = ['Spin', 'Swing', 'Pendulum', 'See Saw', 'Wobble', 'Rock', 'Orbit'];
+const textLoopPresets = ['Wave', 'Float', 'Hover', 'Breathe', 'Pulse', 'Heartbeat', 'Letter Ripple'];
+const textJitterLoops = ['Shake', 'Jitter', 'Tremble', 'Vibrate', 'Glitch Loop', 'Flicker Loop', 'Strobe Loop'];
+const textSpinLoops = ['Spin', 'Swing', 'Pendulum Loop', 'See Saw', 'Wobble Loop', 'Rock', 'Orbit'];
 const textWordColorLoops = ['Karaoke Fill', 'Word Highlight', 'Pop Highlight'];
 const textColorLoops = ['Glow Pulse', 'Neon Pulse', 'Neon Glow', 'Shimmer', 'Light Sweep', 'Color Cycle',
   ...textWordColorLoops, 'Rainbow Cycle'];
@@ -194,7 +194,7 @@ function applyTextSpinLoop(layer, type, elapsed, size, centerY, motion = 1) {
     const phase = elapsed * tau / 1.65;
     angle = .27 * Math.sin(phase);
     y = size * .09 * (1 - Math.cos(2 * phase));
-  } else if (type === 'Pendulum') {
+  } else if (type === 'Pendulum Loop') {
     pivotY -= size * 2;
     const phase = elapsed * tau / 2.65;
     angle = .38 * Math.sin(phase);
@@ -202,7 +202,7 @@ function applyTextSpinLoop(layer, type, elapsed, size, centerY, motion = 1) {
     const phase = elapsed * tau / 1.75;
     angle = .20 * Math.sin(phase);
     y = -size * .16 * Math.cos(2 * phase);
-  } else if (type === 'Wobble') {
+  } else if (type === 'Wobble Loop') {
     const phase = elapsed * tau / 1.35;
     angle = .085 * Math.sin(phase) + .045 * Math.sin(2 * phase);
     x = size * .30 * Math.sin(phase - .6);
@@ -245,10 +245,10 @@ function applyTextLoop(layer, type, elapsed, size, motion = 1) {
     scale += .021 * Math.cos(elapsed * 49);
   } else if (type === 'Vibrate') {
     x = size * .061 * Math.sin(elapsed * 76);
-  } else if (type === 'Flicker') {
+  } else if (type === 'Flicker Loop') {
     const pulse = .5 + .5 * Math.sin(elapsed * 14.5 + .65 * Math.cos(elapsed * 3));
     layer.globalAlpha *= 1 - .48 * pulse ** 3;
-  } else if (type === 'Strobe') {
+  } else if (type === 'Strobe Loop') {
     const phase = (elapsed * 2.65) % 1;
     layer.globalAlpha *= phase < .28 ? .38 : 1;
   } else if (type === 'Float') offset = -size * (.16 + .15 * Math.sin(elapsed * 2.7));
@@ -282,7 +282,7 @@ function applyKineticText(layer, { type, progress, leaving, options }, size, piv
     sx = .8 + .2 * smooth;
     sy = 1 - .64 * spring;
     y = size * .65 * spring;
-  } else if (type === 'Bounce') {
+  } else if (type === 'Bounce Text') {
     const bounce = Math.abs(Math.cos(t * Math.PI * 2.75)) * remaining ** 2;
     y = -size * 1.65 * bounce;
     sx = 1 + .15 * Math.sin(t * Math.PI * 2.75) ** 2 * remaining;
@@ -336,8 +336,8 @@ function applyTextReveal(layer, style, width, height, centerY) {
   const t = clamp(style.progress, 0, 1);
   const p = presetMotionAlpha(t, style.options);
   const cx = layer.canvas.width / 2;
-  if (type.startsWith('Slide ')) {
-    const [x, y] = motionDirections[type.slice(6)];
+  if (type.startsWith('Slide Text ')) {
+    const [x, y] = motionDirections[type.slice(11)];
     const distance = (leaving ? 1 : -1) * (1 - p) * presetRatio(style.options, 'travel');
     layer.translate(x * layer.canvas.width * distance, y * layer.canvas.height * distance);
     return;
@@ -349,7 +349,7 @@ function applyTextReveal(layer, style, width, height, centerY) {
   layer.beginPath();
   if (type === 'Wipe In' || type === 'Wipe Out') {
     layer.rect(left + (type === 'Wipe Out' ? width * (1 - p) : 0), top, width * p, height);
-  } else if (type === 'Mask Reveal') {
+  } else if (type === 'Circle Reveal') {
     layer.ellipse(cx, centerY, width * p * .75, height * p * .75, 0, 0, Math.PI * 2);
   } else if (type === 'Split Reveal') {
     layer.rect(left, top, width * p, height / 2);
@@ -363,7 +363,7 @@ function applyTextReveal(layer, style, width, height, centerY) {
 }
 
 function textGlowStyle(type) {
-  return type === 'Blur In' || type === 'Blur Out' || type === 'Glow In' || textGlowPresets.includes(type);
+  return type === 'Blur Text In' || type === 'Blur Text Out' || type === 'Glow In' || textGlowPresets.includes(type);
 }
 
 function mixTitleTint(base, tint, weight) {
@@ -383,7 +383,7 @@ function applyTextGlow(layer, style, elapsed, size) {
   const amount = 1 - opacity;
   const type = style.type;
   layer.globalAlpha *= opacity;
-  if (type === 'Blur In' || type === 'Blur Out') {
+  if (type === 'Blur Text In' || type === 'Blur Text Out') {
     layer.filter = 'blur(' + size * amount * .35 * presetRatio(style.options, 'radius') + 'px)';
   } else if (type === 'Glow In') {
     addTitleGlow(layer, style, '#73eaff', '#74edff', size * amount * .75, amount);
@@ -391,7 +391,7 @@ function applyTextGlow(layer, style, elapsed, size) {
     layer.filter = 'blur(' + size * amount * .105 + 'px)';
   } else if (type === 'Ink Bleed') {
     addTitleGlow(layer, style, '#542899', '#6731a2', size * amount * .13, amount);
-  } else if (type === 'Flash') {
+  } else if (type === 'Flash Glow') {
     const burst = Math.exp(-((t - .28) ** 2) / .012);
     layer.globalAlpha *= clamp(.78 + .42 * burst + .22 * t, 0, 1);
     addTitleGlow(layer, style, '#fff2aa', '#fff2b9', size * burst * .82, burst);
@@ -469,7 +469,7 @@ function drawPerspectiveText(layer, image, style, centerY, size) {
 }
 
 function textGlitchStyle(type) {
-  return type === 'Glitch In' || type === 'Glitch Out' || textGlitchPresets.includes(type);
+  return type === 'Glitch Text In' || type === 'Glitch Text Out' || textGlitchPresets.includes(type);
 }
 
 function drawTextGlitch(target, image, style, elapsed) {
@@ -483,9 +483,9 @@ function drawTextGlitch(target, image, style, elapsed) {
   const opacity = clamp(t * 2.5, 0, 1);
   target.globalAlpha *= opacity;
 
-  if (type === 'RGB Split') {
+  if (type === 'RGB Split Text') {
     drawColorSeparation(target, image, amount, false, displacement);
-  } else if (type === 'Pixelate') {
+  } else if (type === 'Pixel Text') {
     let pixels = textPixelLayers.get(target.canvas);
     if (!pixels) {
       pixels = document.createElement('canvas').getContext('2d');
@@ -536,13 +536,13 @@ function drawTextGlitch(target, image, style, elapsed) {
     noise.restore();
     target.drawImage(noise.canvas, 0, 0);
   } else {
-    const scans = type === 'Scanlines';
+    const scans = type === 'Scanline Text';
     const rows = Math.max(1, Math.floor(h / (scans ? 120 : 42) * presetRatio(style.options, 'pitch')));
     for (let y = 0, i = 0; y < h; y += rows, i++) {
       const count = Math.min(rows, h - y);
       const dim = scans ? (i + frame) % 3 === 0 : (i + frame) % 7 === 0;
       const random = stableTextRandom(i + frame * 117);
-      const direction = type === 'Glitch Out' ? -1 : 1;
+      const direction = type === 'Glitch Text Out' ? -1 : 1;
       const offset = scans ? 0 : direction * w * amount * displacement * (.10 * (random - .38) + (dim ? .065 : 0));
       target.globalAlpha = opacity * (1 - (scans ? .73 : .58) * amount * Number(dim));
       target.drawImage(image, 0, y, w, count, Math.round(offset), y, w, count);
@@ -629,13 +629,13 @@ function drawTextContent(layer, clip, elapsed, index, anchor = .78, plainRaster 
     const raster = animatedLayer(layer.canvas);
     drawTextContent(raster, clip, elapsed, index, anchor, plainRaster, true);
     const pulse = Math.sin(Math.PI * ((loopElapsed * 1.65) % 1)) ** 4;
-    drawTextGlitch(layer, raster.canvas, { type: 'Glitch In', progress: .92 - .56 * pulse }, loopElapsed);
+    drawTextGlitch(layer, raster.canvas, { type: 'Glitch Text In', progress: .92 - .56 * pulse }, loopElapsed);
     return;
   }
   const { width, height } = layer.canvas;
   const layout = textLayout(clip);
   const style = textStyleAt(clip, elapsed);
-  const atmosphere = style?.type === 'Smoke' || style?.type === 'Flame';
+  const atmosphere = style?.type === 'Smoke Text' || style?.type === 'Flame';
   const kinetic = style && textKineticPresets.includes(style.type);
   const reveal = style && textRevealStyle(style.type);
   const glow = style && !atmosphere && textGlowStyle(style.type);
@@ -643,7 +643,7 @@ function drawTextContent(layer, clip, elapsed, index, anchor = .78, plainRaster 
   const glitch = style && textGlitchStyle(style.type);
   const animation = atmosphere || kinetic || reveal || perspective || glitch || (glow && style.type !== 'Evaporate') ? null : style;
   const wordColor = textWordColorLoops.includes(loop);
-  const characterLoop = loop === 'Wave' || loop === 'Ripple' || wordColor;
+  const characterLoop = loop === 'Wave' || loop === 'Letter Ripple' || wordColor;
   const size = clip.size;
   const centerY = height * anchor + index * size * 1.12;
   if ((atmosphere || perspective || glitch) && !plainRaster) {
@@ -734,7 +734,7 @@ function drawTextContent(layer, clip, elapsed, index, anchor = .78, plainRaster 
         if (state.alpha > 0) {
           if (loop === 'Wave') {
             state.y += Math.sin(loopElapsed * 5 - glyph.index * .44) * size * .24 * loopMotion;
-          } else if (loop === 'Ripple') {
+          } else if (loop === 'Letter Ripple') {
             const distance = Math.abs(glyph.index - (layout.characters - 1) / 2);
             const wave = Math.sin(loopElapsed * 6 - distance * .63) * loopMotion;
             state.y += wave * size * .15;
