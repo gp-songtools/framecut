@@ -18,7 +18,10 @@ const LEGACY_PRESET_NAMES = (() => {
     // A pre-merge 'Motion Blur' (horizontal) cannot be told apart from a current one, so it opens at the default 45 degrees.
     'Oblique Blur': { name: 'Motion Blur', options: { angle: 45 } },
     'Split Clone': 'Shadow Clone',
-    'Neon Outline': 'Body Neon Outline'
+    'Neon Outline': 'Body Neon Outline',
+    // Soft Glow became Bloom's Softness setting; Neon Edge is Neon Outline with the image left undarkened.
+    'Soft Glow': { name: 'Bloom', options: { softness: 100 } },
+    'Neon Edge': { name: 'Neon Outline (Video)', options: { darken: 0 } }
   };
   const transition = {
     'Zoom In': 'Zoom Through', 'Zoom Out': 'Zoom Back', Flicker: 'Flicker Cut', 'RGB Split': 'RGB Split Cut', Whirl: 'Whirl Twist'

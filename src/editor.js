@@ -20,7 +20,7 @@ const initial = [
   { id: 'opening', asset: 'demo', track: 'visual', at: 0, start: 0, end: 16, volume: 1,
     transition: { to: 'push-in', type: 'Cross Dissolve', duration: 1.2 } },
   { id: 'push-in', asset: 'demo', track: 'visual', at: 16, start: 0, end: 16, volume: 1,
-    effect: 'Soft Glow',
+    effect: 'Bloom', presetOptions: { effect: { Bloom: { softness: 100 } } },
     overlayKeys: [
       { at: 0, transform: { overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100 }, easing: 'Ease In/Out' },
       { at: 16, transform: { overlayX: 46, overlayY: 52, overlaySize: 128, overlayRotation: 0, overlayOpacity: 100 } }],
@@ -373,9 +373,9 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
     drawCinematic(target, source.canvas, elapsed, strength, options);
   } else if (effect === 'Camera Shake') {
     const motion = strength * presetRatio(options, 'movement');
-    const x = Math.sin(elapsed * 43) * w * .022 * motion;
-    const y = Math.cos(elapsed * 35 + .7) * h * .023 * motion;
-    const crop = .035 * motion;
+    const x = Math.sin(elapsed * 43) * w * .05 * motion;
+    const y = Math.cos(elapsed * 35 + .7) * h * .052 * motion;
+    const crop = .075 * motion;
     target.drawImage(source.canvas, -crop * w + x, -crop * h + y, w * (1 + 2 * crop), h * (1 + 2 * crop));
   } else if (trendingEffects.includes(effect)) {
     drawTrendingEffect(target, source.canvas, effect, elapsed, strength, beat, options);
@@ -388,7 +388,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   } else if (partyVideoEffects.includes(effect)) {
     drawPartyVideoEffect(target, source.canvas, effect, elapsed, strength, beat, options);
   } else if (textureVideoEffects.includes(effect)) {
-    drawTextureVideoEffect(target, source.canvas, effect, elapsed, strength, options);
+    drawTextureVideoEffect(target, source.canvas, effect, elapsed, strength, options, beat);
   } else if (artisticVideoEffects.includes(effect)) {
     drawArtisticVideoEffect(target, source.canvas, effect, elapsed, strength, surface, options);
   } else if (splitVideoEffects.includes(effect)) {
@@ -1604,7 +1604,7 @@ function drawVisual(target, media, clip, elapsed = 0, matteOnly = false, history
   }
   output.drawImage(media, x, y, w, h);
   output.restore();
-  const beat = beatFlashEffects.includes(clip.effect) ? flashStrengthAt(clip.at + elapsed, sourceTime, clip) : undefined;
+  const beat = beatFlashEffects.includes(clip.effect) || beatBurstEffects.includes(clip.effect) ? flashStrengthAt(clip.at + elapsed, sourceTime, clip) : undefined;
   const effectAfterCutout = replacing && (locked || outlineEffects.includes(clip.effect) ||
     cloneTrailEffects.includes(clip.effect) || poseBodyEffects.includes(clip.effect) || clip.effect === 'Rounded Corners');
   if (!effectAfterCutout) drawLayerEffect(output, clip, elapsed, locked ? trackedEffectSubject : trailSubject ?? rawSubject, beat, [x, y, w, h]);
