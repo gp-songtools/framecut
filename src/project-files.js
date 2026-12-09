@@ -1,7 +1,9 @@
 'use strict';
 
 const projectSignature = 'FRAMECUT';
-const projectVersion = 1;
+// Version 2 adds clip.videoTrack (overlay video tracks). Version 1 projects only have the main track and still open.
+const projectVersion = 2;
+const readableProjectVersions = [1, 2];
 const projectHeaderBytes = projectSignature.length + 4;
 const maxProjectManifestBytes = 16 * 1024 * 1024;
 const projectIdPattern = /^[\w-]{1,128}$/;
@@ -96,7 +98,7 @@ async function readProjectFile(file) {
   let offset = projectHeaderBytes + manifestBytes;
   checkProject(manifestBytes > 0 && manifestBytes <= maxProjectManifestBytes && offset <= file.size);
   const manifest = JSON.parse(await file.slice(projectHeaderBytes, offset).text());
-  checkProject(manifest?.version === projectVersion, 'This Framecut project version is unsupported.');
+  checkProject(readableProjectVersions.includes(manifest?.version), 'This Framecut project version is unsupported.');
   checkProject(Array.isArray(manifest.media) && Array.isArray(manifest.extracted));
 
   const ids = new Set(['demo']);
@@ -128,7 +130,7 @@ function validateProjectState(state, projectAssets, projectBackgrounds) {
       range.end > range.start && (range.track === null || projectId(range.track)));
   }
   for (const [track, mix] of Object.entries(state.trackMix)) {
-    checkProject((track === 'visual' || track === 'audio' || /^extracted-audio-\d+$/.test(track)) &&
+    checkProject((track === 'visual' || track === 'audio' || isVideoTrackId(track) || /^extracted-audio-\d+$/.test(track)) &&
       projectObject(mix) && projectNumber(mix.volume) && mix.volume <= 1 && typeof mix.muted === 'boolean');
   }
   const clipIds = new Set();
@@ -139,6 +141,7 @@ function validateProjectState(state, projectAssets, projectBackgrounds) {
     clipIds.add(clip.id);
     const asset = projectAssets.get(clip.asset);
     if (clip.track === 'visual') checkProject(asset?.type === 'video' || asset?.type === 'image');
+    checkProject(clip.videoTrack === undefined || (clip.track === 'visual' && isVideoTrackId(clip.videoTrack)));
     if (clip.track === 'audio') checkProject(asset?.type === 'audio' && clip.audioTrack === (asset.sourceVideo ? clip.asset : undefined));
     if (clip.track === 'overlay' && clip.asset !== undefined) checkProject(asset?.type === 'image');
     if (clip.track !== 'audio') checkProject(clip.audioTrack === undefined && clip.visualizer === undefined);

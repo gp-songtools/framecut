@@ -195,7 +195,7 @@ function renderPlaceDialog() {
 }
 
 function placeClipForScene(scene) {
-  return clips.filter(clip => clip.track === 'visual' && (clip.specScene
+  return clips.filter(clip => isMainVideo(clip) && (clip.specScene
     ? clip.specScene === scene.name
     : sceneMatchesName(scene, assets.get(clip.asset)?.name || '', false)));
 }
@@ -286,7 +286,7 @@ async function runPlaceClips() {
   if (placed.length) {
     remember();
     clips = clips.filter(clip => !remove.has(clip));
-    const others = clips.filter(clip => clip.track === 'visual' && !placed.includes(clip));
+    const others = clips.filter(clip => isMainVideo(clip) && !placed.includes(clip));
     total = plan.end - state.zero.zero;
     let start = Math.max(0, state.zero.zero);
     for (let moved = true; moved;) {
@@ -316,7 +316,7 @@ async function runPlaceClips() {
     clips.push(...placed.filter(clip => !keptClips.has(clip)));
     if (magnet) {
       const rank = new Map(placed.map((clip, index) => [clip, index + 1]));
-      packVideoTrack(clips.filter(clip => clip.track === 'visual').sort((a, b) => a.at - b.at || (rank.get(a) || 0) - (rank.get(b) || 0)));
+      packVideoTrack(clips.filter(isMainVideo).sort((a, b) => a.at - b.at || (rank.get(a) || 0) - (rank.get(b) || 0)));
       if (placed[0].at > 1e-6 || start > 1e-6 || state.zero.zero > 1e-6) notes.push('The magnet is on, so the video track starts at 0 and the clips may not line up with song time.');
     }
     selected = placed[0].id;
@@ -369,7 +369,7 @@ async function removePlacedClips() {
   pause();
   remember();
   clips = clips.filter(clip => !clip.specScene);
-  if (left.some(clip => clip.track === 'visual') && $('magnet').getAttribute('aria-pressed') === 'true') {
+  if (left.some(isMainVideo) && $('magnet').getAttribute('aria-pressed') === 'true') {
     packVideoTrack(videoTrackOrder());
   }
   if (!clips.some(clip => clip.id === selected)) selected = null;

@@ -906,7 +906,8 @@ lumaMask.height = 54;
 const lumaContext = lumaMask.getContext('2d', { willReadFrequently: true });
 
 function nextVisual(clip, order = videoTrackOrder()) {
-  const next = order[order.indexOf(clip) + 1];
+  const index = order.indexOf(clip);
+  const next = index < 0 ? null : order[index + 1];
   return next && Math.abs(next.at - (clip.at + length(clip))) < 1e-6 ? next : null;
 }
 
@@ -1235,7 +1236,7 @@ function updateIncomingWindow(position, fast = false, force = false) {
   for (const key of [...incomingClones.keys()]) {
     let keep = false;
     for (let i = 0; i < count; i++) if (wantedCuts[i].inKey === key || wantedNeeds[i] === 2 && wantedCuts[i].outKey === key) keep = true;
-    if (!keep) releaseIncoming(key);
+    if (!keep && !key.startsWith('ov:')) releaseIncoming(key);
   }
   for (let i = 0; i < count; i++) {
     const cut = wantedCuts[i];
@@ -2706,13 +2707,16 @@ function renderFrame(position, running = false, preciseSeek = false) {
   let visual;
   const titles = [];
   const overlays = [];
+  const extraVisuals = [];
   const audible = new Map();
   for (const clip of clips) {
     if (position < clip.at || position >= clip.at + length(clip)) continue;
     if (clip.track === 'title') titles.push(clip);
     else if (clip.track === 'overlay') overlays.push(clip);
-    else if (clip.track === 'visual') visual = clip;
-    else if (clip.track === 'audio') audible.set(clip.asset, clip);
+    else if (clip.track === 'visual') {
+      if (clip.videoTrack) extraVisuals.push(clip);
+      else visual = clip;
+    } else if (clip.track === 'audio') audible.set(clip.asset, clip);
   }
   const visibleAsset = visual && assets.get(visual.asset);
   const matteOnly = !exporting && visual && visual.id === selected && visual.id === maskPreviewClip && activeBackground(visual);
@@ -2744,6 +2748,27 @@ function renderFrame(position, running = false, preciseSeek = false) {
   const outAsset = outClip && assets.get(outClip.asset);
   const inAsset = inClip && assets.get(inClip.asset);
   if (visibleAsset?.type === 'video') audible.set(visual.asset, visual);
+  // Overlay video tracks: lower tracks first, so higher tracks draw in front. An overlay clip uses its asset's element (and
+  // audio); when another clip already holds that element it draws from its own muted clone instead.
+  const extraFrames = [];
+  const extraEntries = new Set();
+  extraVisuals.sort((a, b) => videoTrackRank(a) - videoTrackRank(b));
+  for (const extra of extraVisuals) {
+    const extraAsset = assets.get(extra.asset);
+    if (!extraAsset) continue;
+    if (extraAsset.type !== 'video' || !audible.has(extra.asset)) {
+      if (extraAsset.type === 'video') audible.set(extra.asset, extra);
+      extraFrames.push({ clip: extra, source: extraAsset.media });
+      continue;
+    }
+    const entry = incomingMedia(extraAsset, 'ov:' + extra.id);
+    extraEntries.add(entry);
+    syncIncoming(entry, extra.start + position - extra.at, running && !preciseSeek);
+    extraFrames.push({ clip: extra, source: incomingSource(entry) });
+  }
+  for (const key of [...incomingClones.keys()]) {
+    if (key.startsWith('ov:') && !extraEntries.has(incomingClones.get(key))) releaseIncoming(key);
+  }
   // Different asset starting at the next plain cut: seek its element to the in-point ahead of time (kept paused) and keep
   // reading it, so its decoder and audio are ready and its first real frame is not stale. Never touches the visible asset.
   let preseek;
@@ -2778,7 +2803,7 @@ function renderFrame(position, running = false, preciseSeek = false) {
     if (!running) media.pause();
   }
   const playingIncoming = running && !preciseSeek;
-  const liveIncoming = new Set();
+  const liveIncoming = new Set(extraEntries);
   const remapFor = type => type === 'Speed Ramp' ? tempoProgress : type === 'Slow-Motion Blur' ? slowMotionProgress : null;
   const remap = remapFor(setting?.type);
   let incoming;
@@ -2891,6 +2916,9 @@ function renderFrame(position, running = false, preciseSeek = false) {
         : undefined;
       drawTransition(setting.type, progress, context, transitionContext, inputs);
     }
+  }
+  for (const { clip: extra, source } of extraFrames) {
+    if (source) drawVisualClip(context, source, extra, position - extra.at, false);
   }
   if (!matteOnly) {
     if (visibleAsset) drawTimelineEffects(context, position, visual, visibleAsset.media);
@@ -3317,7 +3345,7 @@ async function removeAsset(assetId) {
   remember();
   const family = assetFamily(assetId);
   const gone = clips.filter(clip => family.includes(clip.asset));
-  const hadVisual = gone.some(clip => clip.track === 'visual');
+  const hadVisual = gone.some(isMainVideo);
   clips = clips.filter(clip => !gone.includes(clip));
   if (hadVisual && $('magnet').getAttribute('aria-pressed') === 'true') packVideoTrack(videoTrackOrder());
   for (const key of family) {
@@ -4471,6 +4499,7 @@ function scalarKeyframeDiamond(clip, key, scale, { field, label }, row) {
 
 function renderTimeline() {
   syncExtractedAudioTracks();
+  syncVideoTracks();
   const scale = zoom();
   const width = Math.max($('scroll').clientWidth, (duration() + 2) * scale);
   const span = Math.max(1, Math.ceil(56 / scale));
@@ -4493,6 +4522,9 @@ function renderTimeline() {
     const asset = assets.get(clip.asset);
     button.className = 'clip ' + ({visual: 'picture', title: 'title-clip', audio: 'audio-clip', overlay: 'overlay-clip', effect: 'effect-clip'}[clip.track]);
     if (selected === clip.id) button.classList.add('selected');
+    if (dragView?.id === clip.id) {
+      button.classList.add('dragging');
+    }
     button.dataset.id = clip.id;
     button.style.left = clip.at * scale + 'px';
     button.style.width = length(clip) * scale + 'px';
@@ -4570,9 +4602,67 @@ function renderTimeline() {
     };
     videoLane.append(marker);
   }
+  for (const clip of clips) {
+    if (!clip.videoTrack || !animatedEffects.includes(clip.effect)) continue;
+    const lane = document.querySelector('[data-track="' + clip.videoTrack + '"]');
+    for (const key of clip.effectIntensityKeys ?? []) {
+      if (key.at >= clip.start && key.at <= clip.end) lane?.append(scalarKeyframeDiamond(clip, key, scale, intensityKeyframes));
+    }
+  }
+  syncDragView();
   syncCutMenu();
   syncTimelineRange();
   paintAudioWaveforms();
+}
+
+// Overlay video tracks (v1, v2, ...) exist only while they hold clips: lanes and headers come and go with the clips.
+const videoTrackRows = new Map();
+
+function syncVideoTracks() {
+  const ids = usedVideoTracks(clips);
+  for (const [track, { lane, label }] of videoTrackRows) {
+    if (ids.includes(track)) continue;
+    trackMixerControls.delete(track);
+    lane.remove();
+    label.remove();
+    videoTrackRows.delete(track);
+  }
+  for (const track of ids) {
+    if (videoTrackRows.has(track)) continue;
+    const name = 'Video ' + (Number(track.slice(1)) + 1);
+    const label = $('videoTrackLabel').content.firstElementChild.cloneNode(true);
+    label.dataset.mixTrack = track;
+    label.querySelector('.track-name').textContent = name;
+    label.querySelector('.track-mute').setAttribute('aria-label', 'Mute ' + name + ' track');
+    const remove = label.querySelector('.track-delete');
+    remove.setAttribute('aria-label', 'Delete ' + name + ' track');
+    remove.title = 'Delete track';
+    remove.onclick = () => deleteVideoTrack(track);
+    const lane = document.createElement('div');
+    lane.className = 'lane video video-extra';
+    lane.dataset.track = track;
+    // Higher tracks sit above lower ones; the main track is the bottom video lane.
+    const below = ids.filter(other => Number(other.slice(1)) < Number(track.slice(1)) && videoTrackRows.has(other)).pop();
+    const nextLabel = below ? videoTrackRows.get(below).label : document.querySelector('.tracks [data-mix-track="visual"]');
+    const nextLane = below ? videoTrackRows.get(below).lane : document.querySelector('.lane.video[data-track="visual"]');
+    nextLabel.parentElement.insertBefore(label, nextLabel);
+    nextLane.parentElement.insertBefore(lane, nextLane);
+    videoTrackRows.set(track, { lane, label });
+    connectTrackMixerRow(label);
+  }
+}
+
+async function deleteVideoTrack(track) {
+  const gone = clips.filter(clip => clip.videoTrack === track);
+  if (!gone.length) return;
+  const count = gone.length + (gone.length === 1 ? ' clip' : ' clips');
+  if (!await confirmDialog('Delete track and its ' + count + '?', 'Delete track', 'Delete track')) return;
+  pause();
+  remember();
+  clips = clips.filter(clip => clip.videoTrack !== track);
+  if (!clips.some(clip => clip.id === selected)) selected = null;
+  refresh();
+  notify('Deleted the track and its ' + count + '. Press Ctrl Z to undo.');
 }
 
 function updateHistoryButtons() {
@@ -4581,6 +4671,13 @@ function updateHistoryButtons() {
 }
 
 function refresh() {
+  // The one place that keeps video and audio lanes overlap-free, whichever edit got us here.
+  normalizeVideoTracks(clips);
+  resolveAllTracks(clips);
+  const liveTracks = usedVideoTracks(clips);
+  if (Object.keys(trackMix).some(track => isVideoTrackId(track) && !liveTracks.includes(track))) {
+    trackMix = Object.fromEntries(Object.entries(trackMix).filter(([track]) => !isVideoTrackId(track) || liveTracks.includes(track)));
+  }
   time = clamp(time, 0, duration());
   reconcileTimelineRange();
   updateHistoryButtons();
@@ -4601,11 +4698,12 @@ function refresh() {
 }
 
 function magneticVideo(clip) {
-  return clip.track === 'visual' && $('magnet').getAttribute('aria-pressed') === 'true';
+  return isMainVideo(clip) && $('magnet').getAttribute('aria-pressed') === 'true';
 }
 
+// The main track only: transitions, the magnet and Place clips work on it. Overlay video tracks are separate lanes.
 function videoTrackOrder() {
-  return clips.filter(clip => clip.track === 'visual').sort((a, b) => a.at - b.at);
+  return clips.filter(isMainVideo).sort((a, b) => a.at - b.at);
 }
 
 function packVideoTrack(order) {
@@ -4613,6 +4711,55 @@ function packVideoTrack(order) {
   for (const clip of order) {
     clip.at = at;
     at += length(clip);
+  }
+}
+
+// Drag state the timeline draws while a clip is being moved: the dragged clip follows the pointer vertically, the target
+// lane is outlined, the seam under the pointer shows an insert bar, and a "new track" drop area sits above the top video lane.
+let dragView = null;
+
+function videoLaneAt(clientY) {
+  const rows = [...$('lanes').querySelectorAll('.lane.video')];
+  if (!rows.length) return 'main';
+  if (clientY < rows[0].getBoundingClientRect().top) return 'new';
+  for (const row of rows) {
+    if (clientY < row.getBoundingClientRect().bottom) return row.dataset.track === 'visual' ? 'main' : row.dataset.track;
+  }
+  return 'main';
+}
+
+function syncDragView() {
+  for (const node of document.querySelectorAll('.new-track-zone, .insert-indicator, .drag-ghost')) node.remove();
+  for (const lane of document.querySelectorAll('.lane.drop-lane')) lane.classList.remove('drop-lane');
+  if (!dragView) return;
+  if (dragView.zone) {
+    // An overlay strip just above the top video lane (no layout shift while dragging).
+    const topLane = $('lanes').querySelector('.lane.video');
+    const area = document.createElement('div');
+    area.className = 'new-track-zone' + (dragView.newTrack ? ' active' : '');
+    const text = document.createElement('span');
+    text.textContent = 'Drop here for a new track';
+    area.append(text);
+    area.style.top = Math.max(0, topLane.offsetTop - 36) + 'px';
+    $('lanes').append(area);
+  }
+  if (dragView.ghost) {
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.textContent = dragView.ghost.label;
+    Object.assign(ghost.style, { left: dragView.ghost.x + 'px', top: dragView.ghost.y + 'px', width: Math.max(24, dragView.ghost.width) + 'px' });
+    $('lanes').append(ghost);
+  }
+  const laneFor = key => document.querySelector('.lane[data-track="' + CSS.escape(key) + '"]');
+  if (dragView.lane) laneFor(dragView.lane)?.classList.add('drop-lane');
+  if (dragView.indicator) {
+    const lane = laneFor(dragView.indicator.lane);
+    if (lane) {
+      const bar = document.createElement('i');
+      bar.className = 'insert-indicator';
+      bar.style.left = dragView.indicator.at * zoom() + 'px';
+      lane.append(bar);
+    }
   }
 }
 
@@ -4625,22 +4772,35 @@ function dragClip(event, clip) {
   const origin = { ...clip };
   const edge = event.target.dataset.edge;
   const x = event.clientX;
+  const y = event.clientY;
   const scale = zoom();
   const guide = $('snapGuide');
+  const lane = overlapLane(clip);
   const magnet = magneticVideo(clip);
-  const videoOrder = magnet ? videoTrackOrder() : [];
-  const videoPositions = videoOrder.map(item => ({ item, at: item.at, midpoint: item.at + length(item) / 2 }));
-  const neighbors = videoPositions.filter(position => position.item !== clip);
+  const magnetOn = $('magnet').getAttribute('aria-pressed') === 'true';
+  const video = clip.track === 'visual';
+  const laneClips = lane ? clips.filter(other => other !== clip && overlapLane(other) === lane).sort((a, b) => a.at - b.at) : [];
+  const videoOrder = magnet && edge ? videoTrackOrder() : [];
+  const saved = new Map(clips.map(item => [item, { at: item.at, start: item.start, end: item.end, videoTrack: item.videoTrack }]));
+  const restoreAll = () => {
+    for (const [item, values] of saved) {
+      item.at = values.at;
+      item.start = values.start;
+      item.end = values.end;
+      if (values.videoTrack) item.videoTrack = values.videoTrack;
+      else delete item.videoTrack;
+    }
+  };
   const targets = [time];
   let trimStart = origin.at;
   let packedAt = 0;
-  for (const other of magnet && edge ? videoOrder : []) {
+  for (const other of videoOrder) {
     if (other === clip) trimStart = packedAt;
     else targets.push(packedAt, packedAt + length(other));
     packedAt += length(other);
   }
   for (const other of clips) {
-    if (other === clip || (magnet && edge && other.track === 'visual')) continue;
+    if (other === clip || (magnet && edge && other.track === 'visual' && !other.videoTrack)) continue;
     targets.push(other.at, other.at + length(other));
   }
 
@@ -4648,32 +4808,68 @@ function dragClip(event, clip) {
   const movingEdges = edge === 'start' ? [trimStart] : edge === 'end' ? [trailing] : [origin.at, trailing];
   let minimum = -origin.at;
   let maximum = 36000 - origin.at;
+  // Trimming never runs into a neighbour on the same lane (the magnetic main track ripples instead).
+  const prevEnd = Math.max(0, ...laneClips.filter(other => other.at + length(other) <= origin.at + 1e-6).map(other => other.at + length(other)));
+  const nextStart = Math.min(Infinity, ...laneClips.filter(other => other.at >= origin.at + length(origin) - 1e-6).map(other => other.at));
   if (edge === 'start') {
-    minimum = magnet ? -origin.start : Math.max(-origin.start, -origin.at);
+    minimum = magnet ? -origin.start : Math.max(-origin.start, -origin.at, lane ? prevEnd - origin.at : -Infinity);
     maximum = length(origin) - .05;
   } else if (edge === 'end') {
     minimum = .05 - length(origin);
-    maximum = (assets.get(clip.asset)?.duration ?? 36000) - origin.end;
+    maximum = Math.min((assets.get(clip.asset)?.duration ?? 36000) - origin.end, !magnet && lane ? nextStart - origin.at - length(origin) : Infinity);
   }
 
-  const snapDistance = 8 / scale;
+  const snapDistance = 6 / scale;
   let dragging = false;
+  let plan = null;
+  const snapped = (at, rawAt) => {
+    let result = at;
+    let target;
+    let nearest = snapDistance;
+    if ($('snap').getAttribute('aria-pressed') === 'true') {
+      for (const position of targets) {
+        for (const boundary of [0, length(origin)]) {
+          const candidate = position - boundary;
+          const distance = Math.abs(candidate - rawAt);
+          if (candidate < 0 || distance > nearest || (distance === nearest && target !== undefined)) continue;
+          result = candidate;
+          target = position;
+          nearest = distance;
+        }
+      }
+    }
+    return { at: result, target };
+  };
+  const moveInLane = next => {
+    dragging = true;
+    const rawAt = Math.max(0, origin.at + (next.clientX - x) / scale);
+    const { at, target } = snapped(Math.round(rawAt * 100) / 100, rawAt);
+    const pointer = (next.clientX - $('lanes').getBoundingClientRect().left) / scale;
+    dragView ??= { id: clip.id, zone: video };
+    const lanesBox = $('lanes').getBoundingClientRect();
+    if (video) dragView.ghost = { x: rawAt * scale, y: next.clientY - lanesBox.top - 22, width: length(origin) * scale, label: clipLabelText(clip) };
+    const wanted = video ? videoLaneAt(next.clientY) : lane;
+    // Positions before this drag are the reference for every plan, so each move starts from them.
+    restoreAll();
+    plan = planDrop({ clips, moving: clip, lane: wanted, at, pointer, magnet: magnetOn, tolerance: 10 / scale });
+    applyDropPlan(clips, clip, plan, magnetOn);
+    if (origin.videoTrack) clip.videoTrack = origin.videoTrack;
+    else delete clip.videoTrack;
+    dragView.newTrack = plan.mode === 'new-track';
+    dragView.lane = plan.mode === 'new-track' ? null : video ? (plan.track === 'main' ? 'visual' : plan.track) : lane;
+    dragView.indicator = plan.mode === 'insert' ? { lane: dragView.lane, at: plan.seam.at } : null;
+    guide.hidden = target === undefined || plan.mode !== 'place';
+    if (!guide.hidden) guide.style.left = target * scale + 'px';
+    renderTimeline();
+    draw();
+  };
   const move = next => {
     if (next.pointerId !== event.pointerId) return;
     const pixels = next.clientX - x;
-    if (!dragging && Math.abs(pixels) < 3) return;
+    if (!dragging && Math.abs(pixels) < 3 && !(video && !edge && Math.abs(next.clientY - y) >= 3)) return;
+    if (!edge && lane) return moveInLane(next);
     dragging = true;
     const rawDelta = pixels / scale;
-    if (magnet && !edge) {
-      const midpoint = origin.at + length(origin) / 2 + rawDelta;
-      const order = neighbors.map(position => position.item);
-      const slot = neighbors.findIndex(position => midpoint < position.midpoint);
-      order.splice(slot === -1 ? order.length : slot, 0, clip);
-      packVideoTrack(order);
-      renderTimeline();
-      draw();
-      return;
-    }
     let delta = clamp(Math.round(rawDelta * 100) / 100, minimum, maximum);
     let target;
     let nearest = snapDistance;
@@ -4711,15 +4907,19 @@ function dragClip(event, clip) {
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
     guide.hidden = true;
+    dragView = null;
     if (next.type === 'pointercancel') {
-      Object.assign(clip, origin);
-      for (const { item, at } of videoPositions) item.at = at;
-    } else if (clip.at !== origin.at || clip.start !== origin.start || clip.end !== origin.end ||
-        videoPositions.some(({ item, at }) => item.at !== at)) {
-      remember(state);
-    } else if (!dragging) {
-      seek(clip.at);
+      restoreAll();
+    } else if (dragging && !edge && lane && plan) {
+      restoreAll();
+      applyDropPlan(clips, clip, plan, magnetOn);
+      // Leaving the magnetic main track closes the gap it leaves behind.
+      if (magnet && plan.track !== 'main') packVideoTrack(videoTrackOrder());
     }
+    const changed = [...saved].some(([item, values]) => item.at !== values.at || item.start !== values.start || item.end !== values.end ||
+      item.videoTrack !== values.videoTrack);
+    if (next.type !== 'pointercancel' && changed) remember(state);
+    else if (next.type !== 'pointercancel' && !dragging) seek(clip.at);
     refresh();
   };
   window.addEventListener('pointermove', move);

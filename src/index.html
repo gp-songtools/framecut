@@ -291,6 +291,20 @@ header button,.drive-menu summary{white-space:nowrap}
 .tracks>.audio-track{--tc:var(--t-audio)}
 .tracks>div:not(.track-mixer):not(.tracks-head)::before,.track-name::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--tc)}
 .track-name{display:flex;align-items:center;gap:var(--s-2)}
+.tracks .video-extra-track{position:relative}
+.timeline .lane.video.video-extra,.tracks .video-track.video-extra-track{height:calc(110px + var(--video-fade-space,0px))}
+.tracks .video-extra-track{grid-template-columns:auto minmax(0,1fr);gap:4px 6px}
+.video-extra-track .track-name{grid-column:1/-1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .video-extra-track .inspector-slider{grid-column:2}
+.tracks .video-extra-track .track-delete{position:absolute;bottom:4px;left:var(--s-3);min-height:28px;height:28px}
+.track-delete{padding:0 8px;font-size:var(--fs-xs);font-weight:700;white-space:nowrap}
+.insert-indicator{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:6}
+.new-track-zone{position:absolute;left:0;right:0;height:36px;z-index:6;display:flex;align-items:center;border:2px dashed var(--line-ctl);background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--muted);font-weight:700;pointer-events:none}
+.new-track-zone span{position:sticky;left:var(--s-3);padding:0 6px}
+.new-track-zone.active{background:color-mix(in srgb,var(--accent) 24%,var(--panel));border-color:var(--accent);color:var(--ink)}
+.lane.drop-lane{outline:2px solid var(--accent);outline-offset:-2px}
+.clip.dragging{opacity:.4}
+.drag-ghost{position:absolute;z-index:8;height:42px;padding:4px 6px;border:1px solid var(--t-video);border-radius:var(--r-sm);background:color-mix(in srgb,var(--t-video) 40%,var(--panel-2));color:var(--ink);font-size:var(--fs-xs);font-weight:700;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 4px 14px #0008}
 .tracks .track-mixer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 6px;padding:3px 8px 3px var(--s-3)}
 .tracks .audio-track{height:72px}
 .track-mute{padding:0 6px;font-size:var(--fs-xs);font-weight:700;line-height:18px}
@@ -705,6 +719,7 @@ button{min-height:36px}
     </div>
   </form>
 </dialog>
+<template id="videoTrackLabel"><div class="track-mixer video-track video-extra-track"><span class="track-name"></span><button class="track-mute" type="button">Mute</button><button class="track-delete" type="button">Delete track</button></div></template>
 <template id="extractedAudioLabel"><div class="track-mixer audio-track"><span class="track-name"></span><button class="track-mute" type="button">Mute</button></div></template>
 <div id="animationMenu" popover role="group" aria-label="Clip actions">
   <button id="menuCopyAnimation" type="button">Copy animation</button>

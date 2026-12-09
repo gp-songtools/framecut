@@ -8,7 +8,7 @@ let trackMix = defaultTrackMix();
 const trackMixerControls = new Map();
 
 function timelineTrack(clip) {
-  return clip.audioTrack ?? clip.track;
+  return clip.audioTrack ?? clip.videoTrack ?? clip.track;
 }
 
 function trackMixFor(track) {
