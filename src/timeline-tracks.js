@@ -259,6 +259,38 @@ function closeAllLaneGaps(list, lane) {
   return moved;
 }
 
+// Rolling edit ("adjoin cut"): two clips that touch on one video or audio lane trade time at their shared cut. The cut moves by
+// `delta` seconds: A's out-point and B's in-point change together and B starts later by the same amount, so nothing else moves
+// and the pair keeps its total length. `rollFrame` is the shortest a clip may become.
+const rollFrame = 1 / 30;
+
+// Pairs { a, b } of clips that touch (a ends where b starts) on one lane.
+function rollSeams(list, lane) {
+  const items = sortedLane(list, lane);
+  const pairs = [];
+  for (let index = 1; index < items.length; index++) {
+    if (Math.abs(items[index].at - (items[index - 1].at + tlLength(items[index - 1]))) < trackEpsilon) pairs.push({ a: items[index - 1], b: items[index] });
+  }
+  return pairs;
+}
+
+// Allowed range of `delta`: A may not run past its media (`durationA`, seconds of source), B may not start before source 0,
+// and neither may drop below one frame.
+function rollLimits(a, b, durationA = Infinity) {
+  const min = Math.max(rollFrame - tlLength(a), -b.start);
+  const max = Math.min(durationA - a.end, tlLength(b) - rollFrame);
+  return { min: Math.min(0, min), max: Math.max(0, max) };
+}
+
+// Sets A and B from their values before the drag (`from` = { aEnd, bStart, bAt }) shifted by delta, clamped to the limits.
+function applyRoll(a, b, from, delta, limits) {
+  const d = Math.min(limits.max, Math.max(limits.min, delta));
+  a.end = from.aEnd + d;
+  b.start = from.bStart + d;
+  b.at = from.bAt + d;
+  return d;
+}
+
 // Places a group of clips (pasted, duplicated or moved together) without overlaps. `others` are the clips already on the
 // timeline (without the group); `items` already hold their wanted at / videoTrack / audioTrack. Per lane:
 // - Title, Overlay and Effect lanes are left alone (they layer by design).
@@ -266,7 +298,7 @@ function closeAllLaneGaps(list, lane) {
 //   block at a seam. `seam: 'after'` takes the first spot at or after the block start (paste), `'nearest'` the closest seam (drag).
 //   Later clips are pushed right just enough; with the magnet on the main track is then packed from 0.
 // - Overlay video track: an occupied spot moves the group to a new track above (lanes keep their relative order).
-function placeClipGroups(others, items, { magnet = false, seam = 'after' } = {}) {
+function placeClipGroups(others, items, { magnet = false, seam = 'after', pointer = null, pointerLane = null } = {}) {
   const groups = new Map();
   for (const item of items) {
     const lane = overlapLane(item);
@@ -290,7 +322,7 @@ function placeClipGroups(others, items, { magnet = false, seam = 'after' } = {})
     let slot;
     let at;
     if (seam === 'nearest') {
-      const found = nearestSeam(laneOthers, start);
+      const found = nearestSeam(laneOthers, pointer !== null && lane === pointerLane ? pointer : start);
       slot = found.slot;
       const pseudo = { at: 0, start: 0, end: span };
       insertAtSeam(laneOthers, pseudo, found);

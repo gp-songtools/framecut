@@ -163,7 +163,9 @@ function dragSelection(event, clip) {
       setSelection([clip.id], clip.id);
       seek(clip.at);
     } else {
-      placeClipGroups(clips.filter(other => !group.includes(other)), group, { magnet: magnetOn, seam: 'nearest' });
+      // The seam nearest the pointer (as for a single clip), so dragging a block over later clips lands after them rather than back where it started.
+      const pointer = (next.clientX - $('lanes').getBoundingClientRect().left) / scale;
+      placeClipGroups(clips.filter(other => !group.includes(other)), group, { magnet: magnetOn, seam: 'nearest', pointer, pointerLane: overlapLane(clip) });
       if (magnetOn && wasMain) packVideoTrack(videoTrackOrder());
       if ([...saved].some(([item, values]) => item.at !== values.at || item.videoTrack !== values.videoTrack)) remember(state);
     }
@@ -313,7 +315,7 @@ function connectTimelineSelection() {
 
   // Marquee: drag on empty lane space to select the clips the box touches, across tracks (Ctrl or Cmd adds to the selection).
   const ignored = '.clip, .transition-span, .intensity-diamond, .volume-diamond, .overlay-key-diamond, .clip-animation-spans, ' +
-    '.clip-animation-badge, .audio-fade-handle, .cut-marker, .new-track-zone, .insert-indicator';
+    '.clip-animation-badge, .audio-fade-handle, .cut-marker, .roll-handle, .new-track-zone, .insert-indicator';
   lanes.addEventListener('pointerdown', event => {
     marqueeMoved = false;
     if (event.button !== 0 || !event.isPrimary || event.shiftKey || !event.target.closest('.lane') || event.target.closest(ignored)) return;

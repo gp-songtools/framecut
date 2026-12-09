@@ -4614,6 +4614,7 @@ function renderTimeline() {
     }
   }
   renderLaneGaps();
+  renderRollHandles();
   syncDragView();
   syncCutMenu();
   syncTimelineRange();
@@ -5483,12 +5484,15 @@ window.addEventListener('keydown', event => {
     markTimelineRange(shortcut === 'i' ? 'start' : 'end');
     return;
   }
-  if (event.target.closest('button')) return;
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+  // Undo and redo work wherever the focus is (a toolbar button keeps it after a click, and a disabled one may hold it); plain keys leave buttons alone.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) history(redo, undo);
     else history(undo, redo);
-  } else if (event.code === 'Space') {
+    return;
+  }
+  if (event.target.closest('button')) return;
+  if (event.code === 'Space') {
     event.preventDefault();
     togglePlayback();
   } else if (event.key.toLowerCase() === 's') split();

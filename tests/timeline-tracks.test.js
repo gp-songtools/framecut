@@ -217,3 +217,35 @@ test('title clips are never moved by placement', () => {
   call('placeClipGroups', [t], [p], {});
   assert.equal(p.at, 1);
 });
+
+test('rolling edit limits and apply', () => {
+  const a = clip(0, 3, { start: 1, end: 4 }), b = clip(3, 3, { start: 2, end: 5, at: 3 });
+  const limits = call('rollLimits', a, b, 6);
+  assert.ok(Math.abs(limits.min - -1) < 1e-9 || Math.abs(limits.min - -2) < 1e-9);
+  assert.ok(Math.abs(limits.min - Math.max(1 / 30 - 3, -2)) < 1e-9);
+  assert.ok(Math.abs(limits.max - 2) < 1e-9); // A's media ends at 6, so +2
+  const from = { aEnd: a.end, bStart: b.start, bAt: b.at };
+  assert.equal(call('applyRoll', a, b, from, 0.5, limits), 0.5);
+  assert.deepEqual([a.at, a.start, a.end, b.at, b.start, b.end], [0, 1, 4.5, 3.5, 2.5, 5]);
+  assert.equal(a.at + (a.end - a.start), b.at);
+  call('applyRoll', a, b, from, 99, limits);
+  assert.equal(a.end, 6);
+  call('applyRoll', a, b, from, -99, limits);
+  assert.ok(a.end - a.start >= 1 / 30 - 1e-9);
+  assert.equal(b.start, 2 + limits.min);
+});
+
+test('rolling edit cannot start B before its media start or shrink below a frame', () => {
+  const a = clip(0, 5), b = clip(5, 5, { start: 0.4, end: 5.4 });
+  const limits = call('rollLimits', a, b, 100);
+  assert.equal(limits.min, -0.4);
+  assert.ok(Math.abs(limits.max - (5 - 1 / 30)) < 1e-9);
+});
+
+test('rollSeams finds only touching pairs on a lane', () => {
+  const a = clip(0, 2), b = clip(2, 2), c = clip(5, 2), o = clip(0, 2, { videoTrack: 'v1' });
+  const pairs = call('rollSeams', [a, b, c, o], 'visual');
+  assert.equal(pairs.length, 1);
+  assert.equal(pairs[0].a.id, a.id);
+  assert.equal(call('rollSeams', [a, b, c, o], 'v1').length, 0);
+});
