@@ -536,10 +536,19 @@ function layerOnScreen(clip, position) {
   return position >= clip.at && position < clip.at + length(clip);
 }
 
+// Video clips on screen, back to front: the main track first, then overlay tracks in order.
+function visualClipsAt(position) {
+  return clips.filter(clip => clip.track === 'visual' && layerOnScreen(clip, position))
+    .sort((a, b) => videoTrackRank(a) - videoTrackRank(b));
+}
+
+function topVisualAt(position) {
+  return visualClipsAt(position).at(-1) ?? null;
+}
+
 function canManipulateLayer(clip, position) {
   if (clip?.track === 'audio') return Boolean(clip.visualizer) && layerOnScreen(clip, position);
-  return hasLayerTransform(clip) && layerOnScreen(clip, position) &&
-    (clip.track !== 'visual' || clips.findLast(item => item.track === 'visual' && layerOnScreen(item, position)) === clip);
+  return hasLayerTransform(clip) && layerOnScreen(clip, position);
 }
 
 function textTransformBounds(clip) {
@@ -631,12 +640,12 @@ function previewOverlayHit(event) {
       if (hit) return hit;
       continue;
     }
-    for (let i = clips.length - 1; i >= 0; i--) {
-      const candidate = clips[i];
+    // Video: overlay tracks first, front to back. Only the front-most main-track clip counts (the main track is opaque).
+    const ordered = track === 'visual' ? visualClipsAt(position).reverse() : clips.slice().reverse();
+    for (const candidate of ordered) {
       if (candidate.track !== track || !layerOnScreen(candidate, position)) continue;
       const hit = inside(candidate);
       if (hit) return hit;
-      if (track === 'visual') break;
     }
   }
   return visualizers.map(inside).find(Boolean) ?? null;

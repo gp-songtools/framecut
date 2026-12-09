@@ -50,16 +50,44 @@ test('scene length from the name, the next line, or unknown', () => {
   assert.equal(call('sceneLength', list.slice(0, 1), 0), null);
 });
 
-test('plans positions with offset, trimming and short clips', () => {
-  const byScene = [0, 1, -1];
-  const durations = [30, 10];
-  const plan = plain(call('planPlacement', scenes, byScene, { songZero: 5, durations }));
-  assert.deepEqual(plan, [
-    { scene: 0, file: 0, at: 5, start: 0, end: 12, short: false },
-    { scene: 1, file: 1, at: 17, start: 0, end: 10, short: true }
+const planOf = (byScene, options) => plain(call('planPlacement', scenes, byScene, options));
+
+test('plans full-length clips back to back in scene order from song zero', () => {
+  const plan = planOf([0, 1, 2], { songZero: 5, durations: [30, 10, 7] });
+  assert.deepEqual(plan.slots.map(slot => [slot.scene, slot.at, slot.start, slot.end, slot.kept]), [
+    [0, 5, 0, 30, false], [1, 35, 0, 10, false], [2, 45, 0, 7, false]
   ]);
-  const full = plain(call('planPlacement', scenes, byScene, { keepFull: true, durations }));
-  assert.deepEqual([full[0].at, full[0].end], [0, 30]);
+  assert.equal(plan.end, 52);
+  assert.deepEqual(plan.slots.map(slot => slot.diff), [18, -4, -6]);
+});
+
+test('skips missing scenes without a gap and reports them', () => {
+  const plan = planOf([0, -1, 1], { durations: [12, 13] });
+  assert.deepEqual(plan.slots.map(slot => [slot.scene, slot.at]), [[0, 0], [2, 12]]);
+  assert.deepEqual(plan.missing, [1]);
+});
+
+test('reports unreadable files instead of dropping them silently', () => {
+  const plan = planOf([0, 1, 2], { durations: [12, 0, NaN] });
+  assert.deepEqual(plan.slots.map(slot => slot.scene), [0]);
+  assert.deepEqual(plan.unreadable, [1, 2]);
+  assert.deepEqual(plan.missing, []);
+});
+
+test('keeps an existing clip in its slot unless replacing', () => {
+  const existing = [null, { length: 9 }, null];
+  const keep = planOf([0, 1, 2], { durations: [12, 14, 13], existing });
+  assert.deepEqual(keep.slots.map(slot => [slot.scene, slot.kept, slot.at, slot.length]), [[0, false, 0, 12], [1, true, 12, 9], [2, false, 21, 13]]);
+  const replace = planOf([0, 1, 2], { durations: [12, 14, 13], existing, replace: true });
+  assert.deepEqual(replace.slots.map(slot => [slot.kept, slot.at, slot.length]), [[false, 0, 12], [false, 12, 14], [false, 26, 13]]);
+});
+
+test('an existing clip fills a scene whose file is missing or unreadable', () => {
+  const existing = [{ length: 8 }, { length: 9 }, null];
+  const plan = planOf([-1, 1, -1], { durations: [0, 0], existing, replace: true });
+  assert.deepEqual(plan.slots.map(slot => [slot.scene, slot.kept, slot.at]), [[0, true, 0], [1, true, 8]]);
+  assert.deepEqual(plan.missing, [2]);
+  assert.deepEqual(plan.unreadable, [1]);
 });
 
 test('treats Drive files as video by type, or by extension when the type is generic', () => {

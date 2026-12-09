@@ -47,7 +47,7 @@ Structure from the skill's **Short Video Editor** profile (`#0F172A` slate backg
 | Overlay | `--t-overlay` | `#F472B6` | `#BE185D` |
 | Effects | `--t-fx` | `#C084FC` | `#7E22CE` |
 
-Rules: clip bodies are the track colour mixed 18–24% into `--panel-2`; clip top edge 3px in full colour; clip labels use `--ink`. A track colour always sits next to the track's name, never alone. Extracted-audio lanes reuse `--t-audio`.
+Rules: clip bodies are the track colour mixed 18–24% into `--panel-2`; clip top edge 3px in full colour; clip labels use `--ink`. A track colour always sits next to the track's name, never alone. Extracted-audio lanes reuse `--t-audio`. Overlay video tracks (Video 2, Video 3, ...) reuse `--t-video`.
 
 ### Contrast (checked with a WCAG script)
 

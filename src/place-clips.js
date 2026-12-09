@@ -75,22 +75,36 @@ function sceneLength(scenes, i) {
   return null;
 }
 
+// Back-to-back plan in Video sequence order. options: songZero, replace, durations (by file index),
+// existing (by scene index: null or {length} for a clip already on the timeline).
+// Every slot uses a full file (start 0, end duration) or keeps the clip already there; scenes with
+// nothing to place are skipped without leaving a gap.
 function planPlacement(scenes, byScene, options = {}) {
-  const { songZero = 0, keepFull = false, durations = [] } = options;
-  const plan = [];
+  const { songZero = 0, replace = false, durations = [], existing = [] } = options;
+  const slots = [];
+  const missing = [];
+  const unreadable = [];
+  let at = songZero;
   scenes.forEach((scene, i) => {
     const file = byScene[i];
-    if (file == null || file < 0) return;
-    const duration = durations[file];
-    if (!(duration > 0)) return;
-    const length = sceneLength(scenes, i);
-    plan.push({
-      scene: i, file, at: songZero + scene.time, start: 0,
-      end: keepFull || length == null ? duration : Math.min(duration, length),
-      short: length != null && duration < length
-    });
+    const hasFile = file != null && file >= 0;
+    const duration = hasFile ? durations[file] : 0;
+    const old = existing[i] || null;
+    let slot = null;
+    if (hasFile && duration > 0 && (replace || !old)) slot = { scene: i, file, kept: false, length: duration, start: 0, end: duration };
+    else if (old) slot = { scene: i, file: -1, kept: true, length: old.length };
+    if (hasFile && !(duration > 0)) unreadable.push(i);
+    if (!slot) {
+      if (!hasFile) missing.push(i);
+      return;
+    }
+    slot.at = at;
+    at += slot.length;
+    const wanted = sceneLength(scenes, i);
+    slot.diff = wanted == null ? 0 : slot.length - wanted;
+    slots.push(slot);
   });
-  return plan;
+  return { slots, missing, unreadable, end: at };
 }
 
 // Drive files may report application/octet-stream for a video; fall back to the extension.
@@ -181,7 +195,7 @@ function renderPlaceDialog() {
 }
 
 function placeClipForScene(scene) {
-  return clips.filter(clip => clip.track === 'visual' && (clip.specScene
+  return clips.filter(clip => isMainVideo(clip) && (clip.specScene
     ? clip.specScene === scene.name
     : sceneMatchesName(scene, assets.get(clip.asset)?.name || '', false)));
 }
@@ -192,7 +206,6 @@ async function runPlaceClips() {
   pause();
   state.busy = true;
   renderPlaceDialog();
-  const keepFull = $('placeKeepFull').checked;
   const replace = $('placeReplace').checked;
   const mute = $('placeMute').checked;
   const { scenes, files, match } = state;
@@ -247,73 +260,91 @@ async function runPlaceClips() {
       notPlaced.push(files[index].name + ': failed to load (' + String(error.message).replace(files[index].name, '').trim() + ')');
     }
   }
-  const plan = planPlacement(scenes, match.byScene, { songZero: state.zero.zero, keepFull, durations });
   const magnet = $('magnet').getAttribute('aria-pressed') === 'true';
+  const existingByScene = scenes.map(scene => placeClipForScene(scene).sort((x, y) => x.at - y.at));
+  const plan = planPlacement(scenes, match.byScene, {
+    songZero: state.zero.zero, replace, durations,
+    existing: existingByScene.map(list => (list.length ? { length: length(list[0]) } : null))
+  });
+  const slots = plan.slots;
+  const keptClips = new Set(slots.filter(slot => slot.kept).map(slot => existingByScene[slot.scene][0]));
   const remove = new Set();
-  const accepted = [];
-  const short = [];
-  for (const entry of plan) {
-    const scene = scenes[entry.scene];
-    const existing = placeClipForScene(scene);
-    if (existing.length && !replace) {
-      notPlaced.push(scene.name + ': already on the timeline');
-      continue;
-    }
-    if (entry.at < -1e-9) {
-      notPlaced.push(scene.name + ': would start before the timeline');
-      continue;
-    }
-    const end = entry.at + (entry.end - entry.start);
-    if (!magnet) {
-      const others = clips.filter(clip => clip.track === 'visual' && !existing.includes(clip) && !remove.has(clip))
-        .map(clip => ({ at: clip.at, end: clip.at + length(clip), name: assets.get(clip.asset)?.name || clip.specScene || 'a clip' }))
-        .concat(accepted.map(item => ({ at: item.clip.at, end: item.clip.at + length(item.clip), name: item.scene.name })));
-      const clash = others.find(other => entry.at < other.end - 1e-6 && other.at < end - 1e-6);
-      if (clash) {
-        notPlaced.push(scene.name + ': overlaps ' + clash.name + ' at ' + formatTime(clash.at));
-        continue;
-      }
-    }
-    existing.forEach(clip => remove.add(clip));
-    accepted.push({
-      scene, entry,
-      clip: { id: id(), track: 'visual', asset: loaded.get(entry.file), at: Math.max(0, entry.at), start: entry.start, end: entry.end, volume: mute ? 0 : 1, specScene: scene.name }
-    });
-    if (entry.short) short.push(scene.name + ': clip is ' + entry.end.toFixed(1) + ' s, scene is ' + sceneLength(scenes, entry.scene).toFixed(1) + ' s');
-  }
-  const usedAssets = new Set(accepted.map(item => item.clip.asset));
+  slots.forEach(slot => {
+    if (!slot.kept) existingByScene[slot.scene].forEach(clip => remove.add(clip));
+  });
+  const placed = slots.map(slot => (slot.kept
+    ? existingByScene[slot.scene][0]
+    : { id: id(), track: 'visual', asset: loaded.get(slot.file), at: 0, start: 0, end: slot.end, volume: mute ? 0 : 1, specScene: scenes[slot.scene].name }));
+  const usedAssets = new Set(placed.map(clip => clip.asset));
   for (const assetId of loaded.values()) {
     if (usedAssets.has(assetId)) continue;
     releaseMediaAsset(assets.get(assetId));
     assets.delete(assetId);
   }
-  if (accepted.length) {
+  const notes = [];
+  let total = 0;
+  if (placed.length) {
     remember();
     clips = clips.filter(clip => !remove.has(clip));
-    const added = accepted.map(item => item.clip);
+    const others = clips.filter(clip => isMainVideo(clip) && !placed.includes(clip));
+    total = plan.end - state.zero.zero;
+    let start = Math.max(0, state.zero.zero);
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const clip of others) {
+        const end = clip.at + length(clip);
+        if (clip.at < start - 1e-6 && end > start + 1e-6) {
+          start = end;
+          moved = true;
+        }
+      }
+    }
+    if (start > Math.max(0, state.zero.zero) + 1e-6) notes.push('The run starts at ' + formatTime(start) + ', after a clip that was already there.');
+    let cursor = start;
+    placed.forEach(clip => {
+      clip.at = cursor;
+      cursor += length(clip);
+    });
+    const after = others.filter(clip => clip.at >= start - 1e-6);
+    if (after.length) {
+      const first = Math.min(...after.map(clip => clip.at));
+      if (first < cursor - 1e-6) {
+        after.forEach(clip => { clip.at += cursor - first; });
+        notes.push('Clips that were already on the track after this point moved later, so nothing overlaps.');
+      }
+    }
+    clips.push(...placed.filter(clip => !keptClips.has(clip)));
     if (magnet) {
-      const rank = new Map(added.map((clip, index) => [clip, index + 1]));
-      const order = [...clips.filter(clip => clip.track === 'visual'), ...added]
-        .sort((a, b) => a.at - b.at || (rank.get(a) || 0) - (rank.get(b) || 0));
-      clips.push(...added);
-      packVideoTrack(order);
-    } else clips.push(...added);
-    selected = added[0].id;
-    seek(added[0].at);
+      const rank = new Map(placed.map((clip, index) => [clip, index + 1]));
+      packVideoTrack(clips.filter(isMainVideo).sort((a, b) => a.at - b.at || (rank.get(a) || 0) - (rank.get(b) || 0)));
+      if (placed[0].at > 1e-6 || start > 1e-6 || state.zero.zero > 1e-6) notes.push('The magnet is on, so the video track starts at 0 and the clips may not line up with song time.');
+    }
+    selected = placed[0].id;
+    seek(placed[0].at);
+    if (duration() * zoom() > $('scroll').clientWidth) {
+      fitZoom(true);
+      zoomChosen = false;
+    }
     refresh();
   }
   renderBin();
   state.busy = false;
   state.done = true;
-  notify(accepted.length ? 'Placed ' + accepted.length + (accepted.length === 1 ? ' clip.' : ' clips.') : 'No clips were placed.');
-  renderPlaceResult(accepted.length, scenes.filter((scene, i) => match.byScene[i] < 0).map(scene => scene.name),
-    notPlaced, short);
+  const sceneLabel = scene => (scene.scene != null ? 'Scene ' + String(scene.scene).padStart(2, '0') : scene.name);
+  const lengthNotes = slots.filter(slot => Math.abs(slot.diff) >= 0.05).map(slot =>
+    sceneLabel(scenes[slot.scene]) + ' clip is ' + Math.abs(slot.diff).toFixed(1) + ' s ' + (slot.diff > 0 ? 'longer' : 'shorter') + ' than the scene');
+  plan.unreadable.forEach(index => notPlaced.push(scenes[index].name + ': the file has no readable length'));
+  notify(placed.length ? 'Placed ' + placed.length + (placed.length === 1 ? ' clip.' : ' clips.') : 'No clips were placed.');
+  renderPlaceResult(placed.length, total, plan.missing.map(index => scenes[index].name), notPlaced, lengthNotes, notes,
+    match.unmatched.map(index => files[index].name));
   renderPlaceDialog();
 }
 
-function renderPlaceResult(count, missing, notPlaced, short) {
+function renderPlaceResult(count, total, missing, notPlaced, lengthNotes, notes, unmatched) {
   const box = $('placeResult');
-  box.replaceChildren(placeText('p', count === 0 ? 'No clips were placed.' : 'Placed ' + count + (count === 1 ? ' clip.' : ' clips.')));
+  box.replaceChildren(placeText('p', count === 0 ? 'No clips were placed.'
+    : 'Placed ' + count + (count === 1 ? ' clip' : ' clips') + ' back to back, ' + formatTime(total) + ' in all.'));
+  notes.forEach(text => box.append(placeText('p', text, 'spec-note')));
   const group = (title, items) => {
     if (!items.length) return;
     box.append(placeText('p', title, 'spec-stale'));
@@ -321,9 +352,29 @@ function renderPlaceResult(count, missing, notPlaced, short) {
     list.append(...items.map(text => placeText('li', text)));
     box.append(list);
   };
-  group('Missing scenes:', missing);
+  group('Missing scenes (skipped, no gap left):', missing);
   group('Not placed:', notPlaced);
-  group('Shorter than their scene:', short);
+  group('Clip length compared with the scene (for information):', lengthNotes);
+  group('Files that matched no scene:', unmatched);
+}
+
+async function removePlacedClips() {
+  const placed = clips.filter(clip => clip.specScene);
+  if (!placed.length) return;
+  const count = placed.length + (placed.length === 1 ? ' clip' : ' clips');
+  if (!await confirmDialog('Remove the ' + count + ' placed from the song spec? The media stays in the bin.',
+    'Remove ' + count, 'Remove placed clips')) return;
+  const left = clips.filter(clip => clip.specScene);
+  if (!left.length) return;
+  pause();
+  remember();
+  clips = clips.filter(clip => !clip.specScene);
+  if (left.some(isMainVideo) && $('magnet').getAttribute('aria-pressed') === 'true') {
+    packVideoTrack(videoTrackOrder());
+  }
+  if (!clips.some(clip => clip.id === selected)) selected = null;
+  refresh();
+  notify('Removed ' + count + ' placed from the song spec. Press Ctrl Z to undo.');
 }
 
 function connectPlaceClips() {
@@ -333,13 +384,13 @@ function connectPlaceClips() {
     if (files.length) startPlaceClips(files);
   };
   $('placeGo').onclick = runPlaceClips;
+  $('removePlaced').onclick = removePlacedClips;
   $('placeCancel').onclick = () => $('placeDialog').close();
   $('placeDialog').addEventListener('cancel', event => {
     if (placeState?.busy) event.preventDefault();
   });
   $('placeDialog').addEventListener('close', () => {
     placeState = null;
-    $('placeKeepFull').checked = false;
     $('placeReplace').checked = false;
     $('placeMute').checked = true;
   });

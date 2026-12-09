@@ -5,7 +5,7 @@ let bodySubjectPicker;
 function bodyEffectFootage(clip, position) {
   if (!clip || !subjectEffects.includes(clip.effect)) return null;
   if (clip.track === 'visual') return clip;
-  return clips.findLast(item => item.track === 'visual' && layerOnScreen(item, position)) ?? null;
+  return topVisualAt(position);
 }
 
 function bodySubjectInspector(effectClip) {
@@ -100,7 +100,7 @@ function syncBodySubjectPreview(position) {
   const stage = canvas.parentElement;
   const controls = $('bodySubjectTargets');
   const status = $('inspect').querySelector('.body-subject-controls');
-  const visual = clips.findLast(clip => clip.track === 'visual' && layerOnScreen(clip, position));
+  const visual = topVisualAt(position);
   const media = visual && assets.get(visual.asset)?.media;
   if (bodySubjectPicker && (bodySubjectPicker.visual !== visual || !status || playback || exporting ||
       bodyEffectFootage(active(), position) !== visual)) bodySubjectPicker = null;

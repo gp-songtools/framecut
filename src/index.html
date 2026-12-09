@@ -121,9 +121,22 @@ header button,.drive-menu summary{white-space:nowrap}
 #placeClips,#placeClipsDrive{width:100%;min-height:36px;margin:0 0 var(--s-2)}
 #placeClipsHint{margin:0 0 var(--s-2);font-size:var(--fs-sm)}
 #placeClipsHint:empty{display:none}
+#removePlaced{width:100%;min-height:36px;margin:0 0 var(--s-2)}
 #exportElapsed{display:block;margin-top:var(--s-1);font-size:var(--fs-sm)}
 #zoomFit{padding:3px 10px;min-height:30px}
 #saveTimedLyrics{margin-bottom:var(--s-2)}
+
+#removePlacedHint{margin:0 0 var(--s-2);font-size:var(--fs-sm)}
+#removePlacedHint:empty{display:none}
+.asset-item{position:relative}
+.asset-use{font-size:var(--fs-xs);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px;line-height:18px;width:max-content}
+.asset .asset-label{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow:hidden}
+.asset-label>span:first-child{max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.asset-use[hidden]{display:none}
+.asset-remove{position:absolute;right:4px;top:50%;translate:0 -50%;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;opacity:0;background:var(--raised)}
+.asset-item:hover .asset-remove,.asset-item:focus-within .asset-remove,.asset-remove:focus-visible{opacity:1}
+.asset-item:hover .asset>span:last-child,.asset-item:focus-within .asset>span:last-child{opacity:0}
+@media (hover:none),(pointer:coarse){.asset-remove{opacity:1;width:36px;min-width:36px;height:36px;min-height:36px;right:2px}.asset>span:last-child{opacity:0}.asset{grid-template-columns:56px 1fr 36px}}
 .bin{display:grid;gap:6px}
 .asset{position:relative;width:100%;display:grid;grid-template-columns:56px 1fr 20px;gap:var(--s-2);align-items:center;text-align:left;padding:5px;font-weight:400;background:var(--panel-2)}
 .asset span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -225,7 +238,7 @@ header button,.drive-menu summary{white-space:nowrap}
 .animation-setting-name{font-size:var(--fs-sm);color:var(--muted);margin-top:var(--s-2)}
 .animation-setting-name button{padding:3px 8px;font-size:var(--fs-xs);font-weight:400;white-space:nowrap}
 .animation-clipboard{display:flex;gap:var(--s-1);margin-bottom:6px}
-.animation-clipboard button,#animationMenu button{padding:4px 8px;font-size:var(--fs-sm)}
+.animation-clipboard button,#animationMenu button,#gapMenu button,#editMenu button{padding:4px 8px;font-size:var(--fs-sm)}
 .animation-clipboard button{flex:1;font-size:var(--fs-xs)}
 #animationTabs:empty+.animation-clipboard{display:none}
 
@@ -279,6 +292,19 @@ header button,.drive-menu summary{white-space:nowrap}
 .tracks>.audio-track{--tc:var(--t-audio)}
 .tracks>div:not(.track-mixer):not(.tracks-head)::before,.track-name::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--tc)}
 .track-name{display:flex;align-items:center;gap:var(--s-2)}
+.tracks .video-extra-track{position:relative}
+.tracks .track-mixer.video-extra-track{grid-template-columns:auto minmax(0,1fr) 28px;gap:4px 6px}
+.video-extra-track .track-name{grid-column:1/3;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .track-mixer.video-extra-track .track-delete{grid-column:3;grid-row:1;width:28px;min-width:28px;height:28px;min-height:28px;padding:0}
+.tracks .track-mixer.video-extra-track .track-mute{grid-column:1;grid-row:2}
+.tracks .track-mixer.video-extra-track .inspector-slider{grid-column:2/4;grid-row:2}
+.insert-indicator{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:6}
+.new-track-zone{position:absolute;left:0;right:0;height:36px;z-index:6;display:flex;align-items:center;border:2px dashed var(--line-ctl);background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--muted);font-weight:700;pointer-events:none}
+.new-track-zone span{position:sticky;left:var(--s-3);padding:0 6px}
+.new-track-zone.active{background:color-mix(in srgb,var(--accent) 24%,var(--panel));border-color:var(--accent);color:var(--ink)}
+.lane.drop-lane{outline:2px solid var(--accent);outline-offset:-2px}
+.clip.dragging{opacity:.4}
+.drag-ghost{position:absolute;z-index:8;height:42px;padding:4px 6px;border:1px solid var(--t-video);border-radius:var(--r-sm);background:color-mix(in srgb,var(--t-video) 40%,var(--panel-2));color:var(--ink);font-size:var(--fs-xs);font-weight:700;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 4px 14px #0008}
 .tracks .track-mixer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 6px;padding:3px 8px 3px var(--s-3)}
 .tracks .audio-track{height:72px}
 .track-mute{padding:0 6px;font-size:var(--fs-xs);font-weight:700;line-height:18px}
@@ -300,17 +326,34 @@ header button,.drive-menu summary{white-space:nowrap}
 .timeline .lane.video,.tracks .video-track{height:calc(94px + var(--video-fade-space,0px))}
 .timeline .lane.video{padding-bottom:calc(14px + var(--video-fade-space,0px))}
 .clip{--tc:var(--t-video);position:absolute;height:42px;min-width:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;padding:4px;border-radius:var(--r-sm);color:var(--ink);font-weight:400;border:1px solid color-mix(in srgb,var(--tc) 55%,transparent);border-top:3px solid var(--tc);background:color-mix(in srgb,var(--tf,var(--tc)) 18%,var(--panel-2));cursor:grab}
+.lane-gap{position:absolute;top:0;bottom:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;z-index:0}
+.lane .lane-gap:hover:not(:disabled),.lane .lane-gap:focus-visible{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 34%,transparent) 0 2px,transparent 2px 7px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 30%,transparent)}
+.lane-gap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#gapMenu button:disabled,#editMenu button:disabled,#animationMenu button:disabled{opacity:.5;cursor:default}
 .clip:hover:not(:disabled){background:color-mix(in srgb,var(--tf,var(--tc)) 26%,var(--panel-2));border-color:color-mix(in srgb,var(--tc) 55%,transparent)}
 .clip.picture{height:55px;background-color:color-mix(in srgb,var(--tc) 18%,var(--panel-2));background-size:auto 100%;background-position:center}
 .clip.title-clip{--tc:var(--t-text);--tf:var(--t-text-fill);height:34px}
 .clip.audio-clip{--tc:var(--t-audio);height:62px}
 .clip.overlay-clip{--tc:var(--t-overlay);height:34px}
 .clip.effect-clip{--tc:var(--t-fx);height:36px}
+.clip.selected.anchor{outline-width:3px}
+.marquee{position:absolute;z-index:6;pointer-events:none;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.lanes{user-select:none}
+.multi-select{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin:var(--s-2) 0;padding:var(--s-2);background:var(--raised);border:1px solid var(--accent);border-radius:var(--r-sm)}
+.multi-select p{flex-basis:100%;margin:0;font-size:var(--fs-sm)}
 .clip.selected{z-index:1;outline:2px solid var(--accent);outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--bg);filter:brightness(1.14)}
 .clip:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .clip.selected:focus-visible{outline-offset:2px;box-shadow:inset 0 0 0 2px var(--accent)}
 .clip span{padding:1px 6px;border-radius:4px;background:color-mix(in srgb,var(--panel) 72%,transparent);font-size:var(--fs-xs);font-weight:700;line-height:17px}
 .clip.audio-clip>span{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);padding:0 5px;line-height:16px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.roll-handle{position:absolute;z-index:4;width:24px;height:24px;padding:0;margin:0;border:0;border-radius:6px;background:transparent;cursor:col-resize;touch-action:none;opacity:0;min-height:0}
+.roll-handle::before{content:"\21D4";display:grid;place-items:center;width:100%;height:100%;border-radius:6px;border:1px solid var(--accent);background:var(--raised);color:var(--ink);font-size:var(--fs-sm);line-height:1}
+.lane:hover .roll-handle{opacity:.4}
+.roll-handle:hover,.roll-handle:focus-visible,.roll-handle.rolling{opacity:1}
+.roll-handle:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+@media(hover:none){.roll-handle{opacity:.85}}
+.roll-tip{position:fixed;z-index:60;width:max-content;max-width:calc(100vw - 8px);padding:4px 8px;border-radius:var(--r-sm);background:var(--raised);color:var(--ink);border:1px solid var(--accent);font-size:var(--fs-sm);white-space:normal;pointer-events:none}
+.roll-tip[hidden]{display:none}
 .handle{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
 .handle:hover{background:color-mix(in srgb,var(--accent) 45%,transparent)}
 .handle.start{left:0}
@@ -442,25 +485,40 @@ small{font-size:var(--fs-sm)}
 .lyrics-secondary{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .lyrics-primary{display:flex;flex:none;gap:var(--s-2);margin-left:auto}
 #lyricsSongSpecHint{overflow-wrap:anywhere}
-#animationMenu,#cutMenu{position:fixed;inset:auto;margin:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop)}
-#animationMenu{padding:var(--s-2);min-width:200px}
-#animationMenu button:not([hidden]){display:block;width:100%;text-align:left;background:transparent;border-color:transparent;font-weight:400}
-#animationMenu button:hover:not(:disabled){background:var(--raised)}
-#animationMenu button+button{margin-top:2px}
+#animationMenu,#gapMenu,#editMenu,#cutMenu{position:fixed;inset:auto;margin:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop)}
+#animationMenu,#gapMenu,#editMenu{padding:var(--s-2);min-width:200px}
+#animationMenu button:not([hidden]),#gapMenu button,#editMenu button{display:block;width:100%;text-align:left;background:transparent;border-color:transparent;font-weight:400}
+#animationMenu button:hover:not(:disabled),#gapMenu button:hover:not(:disabled),#editMenu button:hover:not(:disabled){background:var(--raised)}
+#animationMenu button+button,#gapMenu button+button,#editMenu button+button{margin-top:2px}
 #menuDeleteAnimations:not(:empty),#menuClipActions:not([hidden]){margin-top:2px}
 #cutMenu{width:min(260px,calc(100vw - 16px));padding:var(--s-3) var(--s-4)}
 #cutMenu strong{font:600 var(--fs-md)/1.2 var(--font-head)}
 #cutMenu [hidden]{display:none}
-#animationMenu:popover-open,#cutMenu:popover-open{animation:pop .16s ease-out}
+#animationMenu:popover-open,#gapMenu:popover-open,#editMenu:popover-open,#cutMenu:popover-open{animation:pop .16s ease-out}
 @keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 
 /* Footer */
+#shortcutsDialog{width:min(900px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
+.shortcut-groups{columns:2;column-gap:var(--s-6)}
+.shortcut-groups section{break-inside:avoid;margin:0 0 var(--s-4)}
+@media(max-width:760px){.shortcut-groups{columns:1}}
+.shortcut-groups h3{margin:0 0 var(--s-1);font:600 var(--fs-md)/1.3 var(--font-head)}
+.shortcut-groups table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.shortcut-groups thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.shortcut-groups th,.shortcut-groups td{padding:5px 0;border-top:1px solid var(--line);text-align:left;vertical-align:baseline}
+.shortcut-groups th[scope=row]{width:44%;padding-right:var(--s-3);font-weight:400;white-space:nowrap}
+.shortcut-groups td{color:var(--ink)}
+#shortcutsOpen{min-height:0;padding:1px 8px;font-size:var(--fs-sm);color:var(--accent);border-color:var(--line-ctl);white-space:nowrap}
+#editMore{display:inline-flex;align-items:center;gap:4px}
+
 footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s-1) var(--s-5);min-height:40px;padding:var(--s-2) var(--s-4);background:var(--panel);color:var(--muted);font-size:var(--fs-sm)}
 .hints{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1) var(--s-4);margin:0;padding:0;list-style:none}
 .hints li{display:flex;align-items:center;gap:6px;white-space:nowrap}
 kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--line-ctl);box-shadow:inset 0 -1px 0 var(--line);border-radius:5px;background:var(--panel-2);color:var(--ink);font:700 var(--fs-xs)/18px var(--font-body);text-align:center}
 #status{flex:1 1 auto;color:var(--ink)}
 #status:empty{display:none}
+#autosaveStatus{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+#autosaveStatus:empty{display:none}
 .suite-links{display:flex;flex-wrap:wrap;gap:var(--s-1) var(--s-4)}
 .suite-links a{color:var(--accent);text-underline-offset:3px}
 
@@ -474,7 +532,8 @@ kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--l
 .media-tabs{margin-inline:calc(var(--s-3) * -1);padding-inline:var(--s-3)}
 .header-actions>button,.drive-menu summary{padding-inline:8px}
 }
-@media(max-width:860px){.hints li:nth-child(n+5){display:none}}
+@media(min-width:731px) and (max-width:1400px){.toolbar{column-gap:6px}.toolbar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}.tb-group+.tb-group{padding-left:var(--s-2)}.toolbar h2+.tb-group+.tb-group{padding-left:var(--s-2);border-left:1px solid var(--line)}}
+@media(max-width:860px){.hints li:nth-child(n+4):not(:last-child){display:none}}
 
 /* Phone: one column in editing order (header, preview, timeline, inspector, media) */
 @media(max-width:730px){
@@ -514,6 +573,11 @@ header{order:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-templa
 .track-mixer .track-name{grid-column:1/-1;min-width:0}
 .track-mixer .track-mute{grid-column:1;height:32px;min-height:32px}
 .tracks .track-mixer .inspector-slider{grid-column:2;grid-template-columns:minmax(0,1fr)}
+.tracks .track-mixer.video-extra-track{grid-template-columns:auto minmax(0,1fr) 28px;gap:4px}
+.video-extra-track .track-name{gap:4px}
+.tracks .track-mixer.video-extra-track .track-name{grid-column:1/3}
+.tracks .track-mixer.video-extra-track .track-delete{grid-column:3;grid-row:1;width:28px;min-width:28px;height:28px;min-height:28px}
+.tracks .track-mixer.video-extra-track .inspector-slider{grid-column:2/4;grid-row:2}
 .track-mixer .inspector-slider input[type=range]{display:none}
 .track-mixer .slider-number{grid-area:1/1;height:32px;min-height:32px}
 .inspector{order:3;border-left:0;border-top:1px solid var(--line);overflow:visible;padding-bottom:var(--s-5)}
@@ -527,7 +591,7 @@ footer.foot{order:5}
 input[type=number],input[type=text],input[type=password],textarea,select{font-size:16px}
 .track-mixer .slider-number{font-size:var(--fs-xs)}
 button{min-height:36px}
-.clip,.handle,.cut-marker,.audio-fade-handle,.transition-resize,.clip-animation-resize,.clip-animation-label,.clip-animation-badge,.curve-handle,.track-mute,.preset-tile,.asset,.overlay-key-diamond,.intensity-diamond,.volume-diamond,.transport button,#bodySubjectTargets button,.intensity-keyframes li button{min-height:0}
+.clip,.handle,.roll-handle,.cut-marker,.audio-fade-handle,.transition-resize,.clip-animation-resize,.clip-animation-label,.clip-animation-badge,.curve-handle,.track-mute,.preset-tile,.asset,.overlay-key-diamond,.intensity-diamond,.volume-diamond,.transport button,#bodySubjectTargets button,.intensity-keyframes li button{min-height:0}
 .transport .row button{min-height:44px}
 .transport .play{min-height:48px}
 .hints{display:none}
@@ -557,7 +621,7 @@ button{min-height:36px}
 <button type="button" role="tab" id="mediaTab-animations" data-tab="animations" aria-controls="mediaPane-animations" aria-selected="false" tabindex="-1">Animations</button>
 <button type="button" role="tab" id="mediaTab-transitions" data-tab="transitions" aria-controls="mediaPane-transitions" aria-selected="false" tabindex="-1">Transitions</button>
 </div>
-<div class="media-pane" id="mediaPane-media" role="tabpanel" aria-labelledby="mediaTab-media"><button id="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Import media</button><input id="file" type="file" accept="video/*,image/*,audio/*" multiple hidden><button id="placeClips" type="button" aria-describedby="placeClipsHint">Place clips…</button><button id="placeClipsDrive" type="button" hidden>Place clips from Drive…</button><p id="placeClipsHint" class="secondary" role="status" hidden></p><div class="bin" id="bin"></div>
+<div class="media-pane" id="mediaPane-media" role="tabpanel" aria-labelledby="mediaTab-media"><button id="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Import media</button><input id="file" type="file" accept="video/*,image/*,audio/*" multiple hidden><button id="placeClips" type="button" aria-describedby="placeClipsHint">Place clips…</button><button id="placeClipsDrive" type="button" hidden>Place clips from Drive…</button><p id="placeClipsHint" class="secondary" role="status" hidden></p><button id="removePlaced" type="button" aria-describedby="removePlacedHint">Remove placed clips</button><p id="removePlacedHint" class="secondary"></p><div class="bin" id="bin"></div>
 <section class="section" id="songSpecPanel" aria-label="Song spec">
   <div id="songSpecMount" class="spec-panel"></div>
   <p id="songSpecHelp" class="secondary" hidden></p>
@@ -600,14 +664,16 @@ button{min-height:36px}
 <section class="monitor" aria-label="Preview"><div class="monitorbar"><strong>Preview</strong><select id="ratio" aria-label="Aspect ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div><div class="stage"><canvas id="canvas" width="1280" height="720" role="img" aria-label="Video preview"></canvas><div id="bodySubjectTargets" hidden></div><div class="overlay-selection" id="overlaySelection" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div></div><div class="transport"><div class="row"><button class="plain" id="back" aria-label="Go to start" title="Go to start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/></svg></button><button class="play" id="play" aria-label="Play" title="Play (Space)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button class="plain" id="forward" aria-label="Go to end" title="Go to end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg></button></div><div class="timecode" role="timer" aria-label="Playhead time and project length"><span class="mono" id="clock">00:00.00</span><span class="mono secondary" id="duration"></span></div></div></section>
 <aside class="panel inspector"><h2 class="title">Inspector</h2><div id="inspect"></div></aside>
 </main>
-<section class="timeline" id="timelineSection" tabindex="-1" aria-label="Timeline"><div class="toolbar"><h2>Timeline</h2><div class="tb-group" role="group" aria-label="History"><button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></div><div class="tb-group" role="group" aria-label="Edit"><button id="split" title="Split at playhead (S)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>Split</button><button id="remove" title="Delete selected clip">Delete</button><button id="rippleDelete" title="Delete and shift later clips on this track">Ripple delete</button></div><div class="tb-group" role="group" aria-label="Snapping"><button id="snap" aria-pressed="true" title="Snap to clip edges and the playhead">Snap</button><button id="magnet" aria-pressed="false" title="Keep the video track contiguous when inserting, rearranging, trimming, or deleting clips">Main-track magnet</button></div><div class="tb-group" role="group" aria-label="Add"><button id="addTitle"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Text</button><span id="timelineImportLyricsWhy" hidden>Select an audio clip first.</span><button id="timelineImportLyrics" type="button" disabled title="Select an audio clip first" aria-describedby="timelineImportLyricsWhy"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Import lyrics</button></div><div class="range-tools tb-group" role="group" aria-label="Timeline preview range"><button id="rangeTool" aria-pressed="false" title="Drag on a track or ruler to select a range. You can also Shift-drag or set the bounds at the playhead with I and O.">Range</button><button id="loopRange" aria-pressed="false" title="Loop the selected range during preview" disabled>Loop</button><button id="clearRange" class="range-clear plain" aria-label="Clear range" title="Clear range" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><output id="rangeBounds" class="mono" aria-label="Selected range bounds" aria-live="polite" hidden></output></div><div class="tb-group zoom-group"><label class="secondary" for="zoom">Zoom</label><input class="zoom" id="zoom" type="range" min="5" max="220" value="78"><button id="zoomFit" type="button" aria-label="Zoom to fit the project" title="Zoom to fit the project (Shift+Z)">Fit</button></div></div>
+<section class="timeline" id="timelineSection" tabindex="-1" aria-label="Timeline"><div class="toolbar"><h2>Timeline</h2><div class="tb-group" role="group" aria-label="History"><button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></div><div class="tb-group" role="group" aria-label="Edit"><button id="split" title="Split at playhead (S)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>Split</button><button id="remove" title="Delete selected clip">Delete</button><button id="editMore" type="button" popovertarget="editMenu" aria-haspopup="menu" aria-controls="editMenu" title="More edit commands">More<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><div class="tb-group" role="group" aria-label="Snapping"><button id="snap" aria-pressed="true" title="Snap to clip edges and the playhead">Snap</button><button id="magnet" aria-pressed="false" title="Keep the video track contiguous when inserting, rearranging, trimming, or deleting clips">Main-track magnet</button></div><div class="tb-group" role="group" aria-label="Add"><button id="addTitle"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Text</button><span id="timelineImportLyricsWhy" hidden>Select an audio clip first.</span><button id="timelineImportLyrics" type="button" disabled title="Select an audio clip first" aria-describedby="timelineImportLyricsWhy"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Import lyrics</button></div><div class="range-tools tb-group" role="group" aria-label="Timeline preview range"><button id="rangeTool" aria-pressed="false" title="Drag on a track or ruler to select a range. You can also Shift-drag on empty track space or set the bounds at the playhead with I and O.">Range</button><button id="loopRange" aria-pressed="false" title="Loop the selected range during preview" disabled>Loop</button><button id="clearRange" class="range-clear plain" aria-label="Clear range" title="Clear range" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><output id="rangeBounds" class="mono" aria-label="Selected range bounds" aria-live="polite" hidden></output></div><div class="tb-group zoom-group"><label class="secondary" for="zoom">Zoom</label><input class="zoom" id="zoom" type="range" min="5" max="220" value="78"><button id="zoomFit" type="button" aria-label="Zoom to fit the project" title="Zoom to fit the project (Shift+Z)">Fit</button></div></div>
 <div id="lyricsHandoff" class="row" hidden><span id="lyricsHandoffStatus" role="status"></span><button id="dismissLyricsHandoff" type="button" aria-label="Dismiss AuraLyrics handoff">Dismiss</button></div>
 <div class="timeline-inner"><div class="tracks"><div class="tracks-head" style="height:33px">Tracks</div><div class="t-text" style="height:53px">Text</div><div class="t-overlay" style="height:53px">Overlay</div><div class="t-fx" id="effectTrackLabel" style="height:53px">Effects</div>
 <div class="track-mixer video-track" data-mix-track="visual"><span class="track-name">Video</span><button class="track-mute" type="button" aria-label="Mute Video track" aria-pressed="false">Mute</button></div>
 <div class="track-mixer audio-track" data-mix-track="audio"><span class="track-name">Audio</span><button class="track-mute" type="button" aria-label="Mute Audio track" aria-pressed="false">Mute</button></div>
 </div><div class="scroll" id="scroll"><div class="lanes" id="lanes"><div class="ruler" id="ruler"></div><div class="lane" data-track="title"></div><div class="lane" data-track="overlay"></div><div class="lane" id="effectLane" data-track="effect"></div><div class="lane video" data-track="visual"></div><div class="lane" data-track="audio"></div><div id="timelineRange" class="timeline-range" aria-hidden="true" hidden></div><div class="playhead" id="playhead"></div><div class="snap-guide" id="snapGuide" aria-hidden="true" hidden></div></div></div></div></section>
-<footer class="foot"><ul class="hints" aria-label="Keyboard shortcuts"><li><kbd>Space</kbd> Play</li><li><kbd>S</kbd> Split</li><li><kbd>Delete</kbd> Delete clip</li><li><kbd>Ctrl</kbd> <kbd>Z</kbd> Undo</li><li><kbd>Shift</kbd> <kbd>Z</kbd> Fit</li><li><kbd>I</kbd> <kbd>O</kbd> Range start and end</li></ul><span id="status" role="status"></span><nav class="suite-links" aria-label="GP Song Tools"><a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a><a href="https://gp-songtools.github.io/toolsmenu/" target="_blank" rel="noopener">More GP Song Tools</a><a href="https://github.com/gp-songtools/framecut" target="_blank" rel="noopener">Source</a></nav></footer>
+<footer class="foot"><ul class="hints" aria-label="Main keyboard shortcuts"><li><kbd>Space</kbd> Play</li><li><kbd>S</kbd> Split</li><li><kbd>Delete</kbd> Delete clip</li><li><kbd>Ctrl</kbd> <kbd>Z</kbd> Undo</li><li><kbd>Ctrl</kbd> <kbd>C</kbd> <kbd>V</kbd> Copy, paste</li><li><button id="shortcutsOpen" type="button" class="plain" aria-haspopup="dialog" title="All keyboard shortcuts (?)">Keyboard shortcuts</button></li></ul><span id="status" role="status"></span><span id="autosaveStatus" role="status" aria-live="polite"></span><nav class="suite-links" aria-label="GP Song Tools"><a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a><a href="https://gp-songtools.github.io/toolsmenu/" target="_blank" rel="noopener">More GP Song Tools</a><a href="https://github.com/gp-songtools/framecut" target="_blank" rel="noopener">Source</a></nav></footer>
 <dialog id="dialog" aria-labelledby="exportHeading"><h2 id="exportHeading">Export video</h2><p id="exportText" class="secondary" role="status" aria-live="polite">Render the timeline to a downloadable video. Keep this tab open during export.</p><p id="exportSummary" class="secondary"></p><label class="field">Format <select id="format"></select></label><label class="drive-export"><input id="exportToDrive" type="checkbox"> Save to Google Drive too</label><small class="drive-export-hint secondary">Also uploads the video to this song's exports folder in Google Drive.</small><progress id="progress" max="1" value="0" hidden></progress><output id="exportElapsed" class="mono secondary" hidden></output><div class="row" style="justify-content:flex-end;margin-top:16px"><button id="cancel">Cancel</button><button id="render" class="accent">Render video</button></div></dialog>
+<dialog id="shortcutsDialog" aria-labelledby="shortcutsHeading"><h2 id="shortcutsHeading">Keyboard shortcuts</h2><div class="shortcut-groups"><section><h3>Playback</h3><table><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row"><kbd>Space</kbd></th><td>Play or pause</td></tr><tr><th scope="row"><kbd>?</kbd></th><td>Open this list</td></tr></tbody></table></section><section><h3>Editing</h3><table><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row"><kbd>S</kbd></th><td>Split at the playhead</td></tr><tr><th scope="row"><kbd>Delete</kbd></th><td>Delete the selected clips</td></tr><tr><th scope="row"><kbd>Q</kbd></th><td>Delete the part left of the playhead</td></tr><tr><th scope="row"><kbd>W</kbd></th><td>Delete the part right of the playhead</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>Z</kbd></th><td>Undo</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></th><td>Redo</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>C</kbd></th><td>Copy the selected clips</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>V</kbd></th><td>Paste at the playhead</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>D</kbd></th><td>Duplicate the selected clips</td></tr></tbody></table></section><section><h3>Selection</h3><table><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>A</kbd></th><td>Select every clip</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>click</kbd></th><td>Add or remove a clip from the selection (Shift click does the same)</td></tr><tr><th scope="row"><kbd>Ctrl</kbd> <kbd>drag</kbd></th><td>Add the clips in a box to the selection</td></tr><tr><th scope="row"><kbd>Esc</kbd></th><td>Clear the selection, or close a menu</td></tr></tbody></table></section><section><h3>Timeline</h3><table><thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row"><kbd>I</kbd></th><td>Set the range start at the playhead</td></tr><tr><th scope="row"><kbd>O</kbd></th><td>Set the range end at the playhead</td></tr><tr><th scope="row"><kbd>Shift</kbd> <kbd>Z</kbd></th><td>Zoom to fit the project</td></tr><tr><th scope="row"><kbd>Left</kbd> <kbd>Right</kbd></th><td>On a roll grip: move the cut one frame</td></tr><tr><th scope="row"><kbd>Shift</kbd> <kbd>Left</kbd> <kbd>Right</kbd></th><td>On a roll grip: move the cut one second</td></tr><tr><th scope="row"><kbd>Left</kbd> <kbd>Right</kbd></th><td>On a transition handle or keyframe: nudge 0.01 s (with Shift, 0.1 s)</td></tr><tr><th scope="row"><kbd>Enter</kbd></th><td>On a gap: close it</td></tr></tbody></table></section></div><p class="secondary">On a Mac, use Cmd in place of Ctrl.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button id="shortcutsClose" type="button" class="accent">Close</button></div></dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmHeading"><h2 id="confirmHeading">Please confirm</h2><p id="confirmText"></p><div class="row" style="justify-content:flex-end;margin-top:16px"><button id="confirmCancel" type="button">Cancel</button><button id="confirmOk" type="button" class="accent">OK</button></div></dialog>
 <dialog id="placeDialog" aria-labelledby="placeHeading">
   <h2 id="placeHeading">Place clips</h2>
   <p id="placeZero" class="secondary"></p>
@@ -618,17 +684,22 @@ button{min-height:36px}
     <div id="placeUnmatched" hidden><p class="spec-stale">Not matched, won't be placed:</p><ul id="placeUnmatchedList"></ul></div>
   </div>
   <div id="placeOptions">
-    <label><input id="placeKeepFull" type="checkbox"> Keep the full clips</label>
-    <small>Off: each clip is trimmed to its scene's length.</small>
+    <p class="secondary">Clips are placed back to back at full length, in Video sequence order. Trim them on the timeline afterwards.</p>
     <label><input id="placeReplace" type="checkbox"> Replace existing clips</label>
-    <small>On: a scene that already has a clip gets the new one. Scenes without a clip get theirs either way.</small>
+    <small>On: a scene that already has a clip gets the new one. Off: that clip stays and moves into place. Scenes without a clip get theirs either way.</small>
     <label><input id="placeMute" type="checkbox" checked> Mute clip audio</label>
     <small>On: placed clips are silent, so only the song plays.</small>
-    <p id="placeMagnetNote" class="spec-note" hidden>The magnet is on, so the visual track stays end to end; clips keep their order but may not line up with song time if any are longer or shorter than their scene.</p>
+    <p id="placeMagnetNote" class="spec-note" hidden>The magnet is on, so the video track starts at 0 and stays end to end; the clips may not line up with song time.</p>
   </div>
   <div id="placeResult" hidden></div>
   <input id="placeFiles" type="file" multiple accept="video/*,.mp4,.mov,.webm" hidden>
   <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="placeCancel" type="button">Cancel</button><button id="placeGo" type="button" class="accent">Place</button></div>
+</dialog>
+<dialog id="restoreDialog" aria-labelledby="restoreHeading">
+  <h2 id="restoreHeading">Restore your unsaved project?</h2>
+  <p id="restoreText" class="secondary"></p>
+  <p class="secondary">The recovery copy stays in this browser. Nothing is uploaded.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="restoreDiscard" type="button">Discard</button><button id="restoreConfirm" class="accent" type="button">Restore</button></div>
 </dialog>
 <dialog id="driveProjectsDialog" aria-labelledby="driveProjectsHeading">
   <h2 id="driveProjectsHeading">Open project from Drive</h2>
@@ -685,6 +756,7 @@ button{min-height:36px}
     </div>
   </form>
 </dialog>
+<template id="videoTrackLabel"><div class="track-mixer video-track video-extra-track"><span class="track-name"></span><button class="track-delete plain" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></button><button class="track-mute" type="button">Mute</button></div></template>
 <template id="extractedAudioLabel"><div class="track-mixer audio-track"><span class="track-name"></span><button class="track-mute" type="button">Mute</button></div></template>
 <div id="animationMenu" popover role="group" aria-label="Clip actions">
   <button id="menuCopyAnimation" type="button">Copy animation</button>
@@ -693,10 +765,24 @@ button{min-height:36px}
   <button id="menuImportLyrics" type="button" hidden>Import lyrics</button>
   <div id="menuDeleteAnimations"></div>
   <div id="menuClipActions" hidden>
+    <button id="menuCopyClip" type="button">Copy clip</button>
+    <button id="menuPasteClip" type="button">Paste at playhead</button>
+    <button id="menuDuplicateClip" type="button">Duplicate</button>
     <button id="menuSplitClip" type="button">Split at playhead</button>
     <button id="menuDeleteClip" type="button">Delete clip</button>
     <button id="menuRippleDeleteClip" type="button">Ripple delete</button>
+    <button id="menuDeleteLeft" type="button">Delete left of playhead</button>
+    <button id="menuDeleteRight" type="button">Delete right of playhead</button>
+    <button id="menuCloseAllGaps" type="button">Close all gaps on this track</button>
   </div>
+</div>
+<div id="editMenu" popover role="menu" aria-label="More edit commands">
+  <button id="rippleDelete" type="button" role="menuitem" title="Delete and shift later clips on this track">Ripple delete</button>
+  <button id="closeGaps" type="button" role="menuitem" title="Close every gap on this track, keeping its first clip in place">Close gaps</button>
+</div>
+<div id="gapMenu" popover role="group" aria-label="Gap actions">
+  <button id="menuCloseGap" type="button">Close gap</button>
+  <button id="menuCloseAllGapsHere" type="button">Close all gaps on this track</button>
 </div>
 <div id="cutMenu" popover role="dialog" aria-labelledby="cutHeading">
 <div class="row between"><strong id="cutHeading">Transition</strong><button class="plain" type="button" popovertarget="cutMenu" popovertargetaction="hide" aria-label="Close transition editor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>

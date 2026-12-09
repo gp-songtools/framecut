@@ -39,6 +39,7 @@ function copyClipAnimation(clip, property) {
   const data = animationCopyData(clip, property);
   if (!data) return false;
   copiedAnimation = data;
+  clipClipboard = null;
   syncAnimationClipboard();
   notify('Copied ' + animationLabel(property, data.type) + '.');
   return true;
@@ -103,6 +104,17 @@ function showTimelineClipMenu(event, clip, property) {
   lyrics.hidden = !lyricsImportable;
   lyrics.onclick = onClip(openLyricsDialog);
   $('menuClipActions').hidden = !clipActions;
+  if (clipActions) {
+    // Right-clicking a clip outside the selection selects it; inside, the menu acts on the whole selection.
+    if (selectedSet().has(clip.id)) setSelection([...selectedSet()], clip.id);
+    else setSelection([clip.id], clip.id);
+    renderTimeline();
+    inspector();
+    $('menuPasteClip').disabled = !clipClipboard;
+    $('menuCopyClip').onclick = onClip(() => copySelectedClips());
+    $('menuPasteClip').onclick = onClip(() => pasteClips());
+    $('menuDuplicateClip').onclick = onClip(() => duplicateSelectedClips());
+  }
   $('menuSplitClip').disabled = !canSplitClip(clip);
   const editClip = edit => onClip(target => {
     pause();
@@ -115,6 +127,7 @@ function showTimelineClipMenu(event, clip, property) {
   });
   $('menuDeleteClip').onclick = editClip(() => remove());
   $('menuRippleDeleteClip').onclick = editClip(() => remove(true));
+  syncClipMenuEdits(clip, editClip);
   const deleteActions = $('menuDeleteAnimations');
   deleteActions.replaceChildren();
   for (const [label, slot] of removable) {
