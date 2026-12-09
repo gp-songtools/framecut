@@ -1041,6 +1041,8 @@ function releaseIncoming(key) {
   const entry = incomingClones.get(key);
   if (!entry) return;
   entry.live = false;
+  entry.gain?.disconnect();
+  entry.media.muted = true;
   entry.media.pause();
   entry.media.removeAttribute('src');
   entry.media.load();
@@ -1081,6 +1083,28 @@ function incomingMedia(asset, key) {
     incomingClones.set(key, entry);
   }
   return entry;
+}
+
+// An overlay clone (`ov:`) is the audio source for its clip while it draws that clip: it is unmuted and levelled like a
+// normal clip (volume, keyframes, fades, track mix). Once the Web Audio graph exists (export, or after the first export)
+// it goes through its own gain node into the same destination and export bus as the asset elements.
+function setCloneAudio(entry, volume) {
+  const media = entry.media;
+  if (audioContext && audioBus) {
+    if (!entry.gain) {
+      const node = audioContext.createMediaElementSource(media);
+      entry.gain = audioContext.createGain();
+      media.volume = 1;
+      node.connect(entry.gain);
+      entry.gain.connect(audioContext.destination);
+      if (audioBus) entry.gain.connect(audioBus);
+    }
+    entry.gain.gain.value = volume;
+  } else {
+    media.volume = clamp(volume, 0, 1);
+  }
+  const audible = volume > 0;
+  if (media.muted === audible) media.muted = !audible;
 }
 
 function captureIncoming(entry) {
@@ -2765,6 +2789,7 @@ function renderFrame(position, running = false, preciseSeek = false) {
     const entry = incomingMedia(extraAsset, 'ov:' + extra.id);
     extraEntries.add(entry);
     syncIncoming(entry, extra.start + position - extra.at, running && !preciseSeek);
+    setCloneAudio(entry, clipOutputVolume(extra, clamp(extra.start + position - extra.at, 0, extraAsset.duration)));
     extraFrames.push({ clip: extra, source: incomingSource(entry) });
   }
   for (const key of [...incomingClones.keys()]) {
@@ -3267,9 +3292,10 @@ function clearPresetDrop() {
   document.querySelector('.cut-drop-target')?.classList.remove('cut-drop-target');
   document.querySelector('.effect-drop-target')?.classList.remove('effect-drop-target');
   document.querySelector('.animation-drop-target')?.classList.remove('animation-drop-target');
+  document.querySelector('.drop-refused')?.classList.remove('drop-refused');
 }
 
-function presetDropTarget(event, track) {
+function presetDropTarget(event, track, overlay = false) {
   if (event.dataTransfer.types.includes(animationDragTypes[track])) {
     const bar = event.target.closest('[data-animation-clip]');
     const target = bar ? document.querySelector('.clip[data-id="' + CSS.escape(bar.dataset.animationClip) + '"]')
@@ -3281,9 +3307,17 @@ function presetDropTarget(event, track) {
     const target = event.target.closest('.clip.picture');
     return target && { target, highlight: 'effect-drop-target', mime: effectDragType };
   }
+  if (overlay) {
+    // Transitions belong to the main track only.
+    if (!event.dataTransfer.types.includes(transitionDragType)) return null;
+    const target = event.target.closest('.clip');
+    return target && { target, highlight: 'drop-refused', mime: transitionDragType, refused: true };
+  }
   const target = cutDropTarget(event);
   return target && { target, highlight: 'cut-drop-target', mime: transitionDragType };
 }
+
+const transitionRefusal = 'Transitions can only go between clips on the main track.';
 
 // Assets removed from the bin stay here so Undo can bring them back. History entries list the ids that were removed.
 const removedAssets = new Map();
@@ -4655,6 +4689,7 @@ function syncVideoTracks() {
     nextLane.parentElement.insertBefore(lane, nextLane);
     videoTrackRows.set(track, { lane, label });
     connectTrackMixerRow(label);
+    connectPresetLane(lane, 'visual');
   }
 }
 
@@ -5351,6 +5386,7 @@ $('lanes').onclick = event => {
   }
 };
 connectTimelineRange();
+connectPanelResize();
 connectTimelineEdit();
 connectShortcuts();
 connectEditMenu();
@@ -5385,24 +5421,36 @@ $('cutRemove').onclick = () => {
 };
 $('scroll').addEventListener('scroll', syncCutMenu);
 $('scroll').addEventListener('scroll', scheduleAudioWaveforms, { passive: true });
-for (const lane of document.querySelectorAll('[data-track="visual"], [data-track="title"]')) {
-  const track = lane.dataset.track;
+function connectPresetLane(lane, track = lane.dataset.track) {
+  const overlay = lane.classList.contains('video-extra');
+  let refusedShown = false;
   lane.ondragover = event => {
-    const drop = presetDropTarget(event, track);
+    const drop = presetDropTarget(event, track, overlay);
     clearPresetDrop();
     if (!drop) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
     drop.target.classList.add(drop.highlight);
+    if (drop.refused) {
+      event.dataTransfer.dropEffect = 'none';
+      if (!refusedShown) notify(transitionRefusal);
+      refusedShown = true;
+      return;
+    }
+    event.dataTransfer.dropEffect = 'copy';
   };
   lane.ondragleave = event => {
-    if (!lane.contains(event.relatedTarget)) clearPresetDrop();
+    if (!lane.contains(event.relatedTarget)) {
+      clearPresetDrop();
+      refusedShown = false;
+    }
   };
   lane.ondrop = event => {
-    const drop = presetDropTarget(event, track);
+    const drop = presetDropTarget(event, track, overlay);
     clearPresetDrop();
+    refusedShown = false;
     if (!drop) return;
     event.preventDefault();
+    if (drop.refused) return notify(transitionRefusal);
     const { target, mime } = drop;
     const payload = event.dataTransfer.getData(mime);
     const clip = clips.find(item => item.id === (target.dataset.cut ?? target.dataset.id));
@@ -5417,6 +5465,7 @@ for (const lane of document.querySelectorAll('[data-track="visual"], [data-track
     }
   };
 }
+for (const lane of document.querySelectorAll('[data-track="visual"], [data-track="title"]')) connectPresetLane(lane);
 for (const control of ['snap', 'magnet']) {
   const button = $(control);
   button.onclick = () => button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
@@ -5501,8 +5550,11 @@ window.addEventListener('keydown', event => {
   else if (event.key === 'Delete') remove();
   else timelineEditKey(event);
 });
+let lastLanesWidth = $('scroll').clientWidth;
 window.addEventListener('resize', () => {
-  if (!zoomChosen) fitZoom();
+  const lanesWidth = $('scroll').clientWidth;
+  if (!zoomChosen && lanesWidth !== lastLanesWidth) fitZoom();
+  lastLanesWidth = lanesWidth;
   renderTimeline();
   updatePosition();
 });
