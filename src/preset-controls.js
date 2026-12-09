@@ -50,6 +50,11 @@ const presetControls = {
   tint: percentControl('Tint mix (%)', 0, 100),
   blades: { label: 'Iris blades', min: 3, max: 16, initial: 8, step: '1' },
   monochrome: percentControl('Monochrome (%)', 0, 100), contrast: percentControl('Contrast (%)'),
+  lookStrength: percentControl('Strength (%)', 0, 100, 80),
+  vignetteAmount: percentControl('Amount (%)', 0, 100, 85),
+  vignetteSize: percentControl('Size (%)', 0, 100, 55),
+  vignetteFeather: percentControl('Feather (%)', 0, 100, 50),
+  vignetteRound: percentControl('Roundness (%)', 0, 100, 60),
   softBlur: { label: 'Blur radius (px)', min: 0, max: 40, initial: 4, step: '.1' }
 };
 
@@ -93,19 +98,20 @@ const animatedEffectFields = {
   'Wave Distortion': ['shift'], Ripple: ['shift'], Liquid: ['shift'], 'Data Moshing': ['shift', 'density'], 'Cyberpunk Glitch': ['shift', 'density'],
   'Lens Flare': ['glow'], Bloom: ['radius', 'softness'], 'Chromatic Glow': ['radius', 'shift'],
   Bokeh: ['glow', 'density'],
-  Vignette: ['focus'], 'Tilt Shift': ['radius'], 'Focus Pull': ['radius'], 'Smart Sharpen': ['edge'], 'Edge Glow': ['edge'],
+  Vignette: ['vignetteAmount', 'vignetteSize', 'vignetteFeather', 'vignetteRound'], 'Tilt Shift': ['radius'], 'Focus Pull': ['radius'], 'Smart Sharpen': ['edge'], 'Edge Glow': ['edge'],
   Fisheye: ['shift'], 'Wide Angle': ['shift'],
   'Film Grain': ['grain'], '1998': ['grain'], 'Super 8': ['grain', 'density'], 'Old Film': ['density'],
   'Kodak/Fuji Film Emulations': ['grade'], 'Film Scratches': ['density'],
   Dust: ['density', 'particle'], Wind: ['density'], Lightning: ['density'], DV: ['shift'], 'Fault Cassette': ['shift'], 'Vintage TV': ['pitch'], Sepia: ['sepia'],
   'Color Negative': ['saturation'], 'Paper Texture': ['density'], 'CRT Grid': ['pitch'], Fog: ['density'], Smoke: ['density'],
-  Cartoon: ['levels', 'edge'], 'Comic Book': ['levels', 'edge'], 'Pencil Sketch': ['edge'], 'Ink Outline': ['edge'],
+  Cartoon: ['levels', 'edge'], 'Comic Book': ['levels', 'edge', 'dot'], 'Pencil Sketch': ['edge'], 'Ink Outline': ['edge'],
   Watercolor: ['levels'], 'Oil Painting': ['levels'], Halftone: ['dot'], 'Pop Art': ['levels'], Posterize: ['levels'],
   [videoNeonOutline]: ['edge', 'hue', 'darken'], Mirror: ['axis'], 'Echo/Ghosting': ['shift'],
   Letterbox: ['border'], 'Film Frame': ['border'], 'Polaroid Frame': ['border'], 'Neon Frame': ['border', 'hue'],
-  'Rounded Corners': ['corner'], Cinematic: ['saturation'], Stylize: ['levels'], Nightclub: ['glow']
+  'Rounded Corners': ['corner'], Cinematic: ['saturation'], Stylize: ['levels'], Nightclub: ['glow'],
+  ...Object.fromEntries(lookFilterEffects.map(name => [name, name === 'Black and White' ? ['lookStrength', 'contrast'] : ['lookStrength']]))
 };
-const staticVideoEffects = ['Color Negative', 'Sepia', 'Smart Sharpen', 'Vignette', 'Fisheye', 'Wide Angle', 'Lens Blur',
+const staticVideoEffects = [...lookFilterEffects, 'Color Negative', 'Sepia', 'Smart Sharpen', 'Vignette', 'Fisheye', 'Wide Angle', 'Lens Blur',
   'Gaussian Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Motion Blur', 'Pixelate', 'Bloom',
   'Paper Texture', 'Cartoon', 'Comic Book', 'Pencil Sketch',
   'Ink Outline', 'Watercolor', 'Oil Painting', 'Posterize', 'Mirror', 'Letterbox', 'Polaroid Frame', 'Rounded Corners', 'Edge Glow',

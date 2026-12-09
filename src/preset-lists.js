@@ -4,7 +4,7 @@
 // Video effects, Body effects, Transitions, Animations (In/Out, Combo) and Text (In/Out, Loop); renaming or removing
 // one needs a LEGACY_PRESET_NAMES entry in preset-names.js.
 const subjectEffects = ['Body Effects', 'AI Portrait', 'Magic Brush', ...outlineEffects, ...cloneTrailEffects, ...poseBodyEffects];
-const animatedEffects = ['Cinematic', 'Stylize', 'Nightclub', ...trendingEffects, ...glitchVideoEffects,
+const animatedEffects = ['Cinematic', 'Stylize', 'Nightclub', ...lookFilterEffects, ...trendingEffects, ...glitchVideoEffects,
   ...lightVideoEffects, ...blurVideoEffects, ...retroVideoEffects, ...partyVideoEffects, ...textureVideoEffects,
   ...artisticVideoEffects, ...splitVideoEffects, ...frameVideoEffects, ...photoEffects, ...subjectEffects];
 const fadeAnimations = ['Opacity Fade', 'Dissolve', 'Blur', 'Focus'];

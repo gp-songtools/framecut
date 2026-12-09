@@ -134,7 +134,7 @@ function migrateAllPresets(list) {
 // Every preset a clip slot can hold today, by slot. Used by tests/presets.test.js and the uniqueness rule.
 function presetCatalog() {
   const unique = list => [...new Set(list)];
-  const video = unique(['Cinematic', 'Stylize', 'Nightclub', ...trendingEffects, ...glitchVideoEffects, ...lightVideoEffects,
+  const video = unique(['Cinematic', 'Stylize', 'Nightclub', ...lookFilterEffects, ...trendingEffects, ...glitchVideoEffects, ...lightVideoEffects,
     ...blurVideoEffects, ...retroVideoEffects, ...partyVideoEffects, ...textureVideoEffects, ...artisticVideoEffects,
     ...splitVideoEffects, ...frameVideoEffects]);
   const body = unique(subjectEffects);

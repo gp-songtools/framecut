@@ -312,7 +312,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   const surfaces = effectSurfaces.get(frame);
   const surface = (name, width = w, height = h) => {
     const ctx = surfaces[name] ??= document.createElement('canvas').getContext('2d', {
-      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'lensSmall', 'artSample', 'bodyWarpPixels'].includes(name)
+      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'lensSmall', 'artSample', 'toonSample', 'toonSoft', 'toonSoftFull', 'bodyWarpPixels'].includes(name)
     });
     if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
       ctx.canvas.width = width;
@@ -371,6 +371,8 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   source.drawImage(frame, 0, 0);
   if (effect === 'Cinematic') {
     drawCinematic(target, source.canvas, elapsed, strength, options);
+  } else if (lookFilterEffects.includes(effect)) {
+    drawLookFilter(target, source.canvas, effect, strength, surface, options);
   } else if (effect === 'Camera Shake') {
     const motion = strength * presetRatio(options, 'movement');
     const x = Math.sin(elapsed * 43) * w * .05 * motion;

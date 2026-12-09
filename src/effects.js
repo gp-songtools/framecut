@@ -1,5 +1,9 @@
 'use strict';
 
+// The Looks group: Cinematic, Stylize and Nightclub plus this colour filter set (graded in video-looks.js, each with a
+// Strength setting).
+const lookFilterEffects = ['Film', 'Vintage', 'Teal and Orange', 'Black and White', 'Warm', 'Cool', 'Moody', 'Pastel',
+  'Vivid', 'Sepia Tone', 'Noir', 'Golden Hour'];
 const trendingEffects = ['Playful Pendulum', 'Camera Shake', 'Flash Vibration', 'Rebound Swing'];
 const glitchVideoEffects = ['RGB Split', 'Chromatic Screen Tear', 'Signal Loss',
   'Pixelate', 'Scanlines', 'Wave Distortion', 'Ripple', 'Liquid', 'Data Moshing', 'Cyberpunk Glitch', 'TV Static'];
@@ -348,22 +352,31 @@ function drawRetroVideoEffect(target, source, effect, elapsed, strength, surface
     }
   }
   if (effect === 'Camcorder') {
-    target.globalAlpha = .81 * strength;
-    target.font = '600 ' + Math.max(8, unit * .045) + 'px monospace';
-    target.textBaseline = 'top';
-    target.fillStyle = '#f5faf2';
-    target.fillText('REC', w * .062, h * .068);
+    // REC and the timecode scale with the frame height (about 5%), crisp bold monospace with a soft dark shadow, so they
+    // stay readable on any picture and in the small preset tiles.
+    const text = Math.max(11, Math.round(h * .05));
+    target.globalAlpha = clamp(strength * 1.15, 0, 1);
+    target.font = '700 ' + text + 'px "Courier New", ui-monospace, monospace';
+    target.textBaseline = 'middle';
+    target.textAlign = 'left';
+    target.shadowColor = 'rgba(0,0,0,.85)';
+    target.shadowBlur = text * .22;
+    target.shadowOffsetX = target.shadowOffsetY = Math.max(1, text * .06);
+    target.fillStyle = '#ffffff';
+    target.fillText('REC', w * .05 + text * 1.05, h * .075);
     if (Math.floor(elapsed * 2) % 2 === 0) {
-      target.fillStyle = '#ff4653';
+      target.fillStyle = '#ff2d3c';
       target.beginPath();
-      target.arc(w * .047, h * .085, unit * .009, 0, Math.PI * 2);
+      target.arc(w * .05 + text * .4, h * .075, text * .36, 0, Math.PI * 2);
       target.fill();
     }
     const frames = Math.floor(elapsed * 30);
     target.textAlign = 'right';
-    target.fillStyle = '#f5faf2';
+    target.fillStyle = '#ffffff';
     target.fillText([Math.floor(frames / 1800), Math.floor(frames / 30) % 60, frames % 30]
-      .map(value => String(value).padStart(2, '0')).join(':'), w * .951, h * .884);
+      .map(value => String(value).padStart(2, '0')).join(':'), w * .95, h * .075);
+    target.shadowColor = 'transparent';
+    target.shadowBlur = 0;
   }
   if (effect === 'Vintage TV') {
     const tv = true;
@@ -509,6 +522,8 @@ function drawTextureVideoEffect(target, source, effect, elapsed, strength, optio
     drawSparks(target, elapsed, strength, options, beat);
   } else if (effect === 'Embers') {
     drawEmbers(target, elapsed, strength, options);
+  } else if (effect === 'Rain') {
+    drawRain(target, elapsed, strength, options);
   } else {
     drawWeatherParticles(target, effect, elapsed, strength, options);
   }
@@ -691,6 +706,8 @@ function drawArtisticVideoEffect(target, source, effect, elapsed, strength, surf
       target.filter = 'none';
     }
     drawNeonEdges(target, source, elapsed, strength, surface, false, options);
+  } else if (effect === 'Cartoon' || effect === 'Comic Book') {
+    drawToonRaster(target, source, effect, strength, surface, options);
   } else {
     paintArtisticRaster(target, source, effect, elapsed, strength, surface, options);
   }
@@ -963,14 +980,7 @@ function drawBlurVideoEffect(target, source, effect, elapsed, strength, surface,
   } else if (effect === 'Edge Glow') {
     drawNeonEdges(target, source, elapsed, strength, surface, true, options);
   } else if (effect === 'Vignette') {
-    const focus = presetRatio(options, 'focus');
-    const gradient = target.createRadialGradient(w / 2, h / 2, unit * .19 * focus, w / 2, h / 2, Math.hypot(w, h) * .52);
-    gradient.addColorStop(0, '#08091700');
-    gradient.addColorStop(.46, '#08091719');
-    gradient.addColorStop(1, '#080917ed');
-    target.globalAlpha = strength;
-    target.fillStyle = gradient;
-    target.fillRect(0, 0, w, h);
+    drawVignette(target, w, h, strength, options);
   } else if (effect === 'Tilt Shift' || effect === 'Focus Pull') {
     drawFocusMask(target, source, effect, elapsed, strength, surface, radius);
   } else if (effect === 'Gaussian Blur' || effect === 'Chrome Blur') {
