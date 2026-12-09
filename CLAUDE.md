@@ -50,6 +50,7 @@
 - Use timed LRC for lyric clips. Timed lyrics saved to the Song Spec use the lyrics box times, which match song time only for the full master audio.
 - Use `lyrics-timing.js` for word alignment and attach timings in source time. Use `lyric-transcription.js` for audio from the selected trim and transcription providers.
 - Use `src/autosave.js` for the working copy: it reuses `buildProjectFileBlob()`, stores each asset's bytes once under a content key, rewrites the manifest in one transaction (debounced ~1.5 s after `remember()` and edits, and on `pagehide`), skips the untouched demo, shows the footer "Saved in this browser at …" status, and restores through `openProjectFile()` after a Restore/Discard dialog. Save/Open mark it clean, New clears it, and a quota error stops it with a one-time notice.
+- Use `src/shortcuts.js` for the Keyboard shortcuts dialog (footer button and `?`); list every new shortcut there. Rarer timeline commands (Ripple delete, Close gaps) live in the toolbar's More menu (`#editMore` / `#editMenu`, `role=menu`) so the toolbar stays one row at 1280 px and up.
 - Use `project-files.js` for offline project files. Save a versioned JSON manifest plus original media bytes in one `.framecut` file. Stage restored media before replacing the active project.
 - Export in `renderExport()` through canvas capture and the Web Audio mix with MediaRecorder. The browser creates the output download from a blob.
 - Deploy via `.github/workflows/pages.yml`. Actions rebuilds from committed source and publishes only `_site/index.html`.

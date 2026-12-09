@@ -4641,8 +4641,8 @@ function syncVideoTracks() {
     label.querySelector('.track-name').textContent = name;
     label.querySelector('.track-mute').setAttribute('aria-label', 'Mute ' + name + ' track');
     const remove = label.querySelector('.track-delete');
-    remove.setAttribute('aria-label', 'Delete ' + name + ' track');
-    remove.title = 'Delete track';
+    remove.setAttribute('aria-label', 'Delete track ' + name);
+    remove.title = 'Delete track ' + name;
     remove.onclick = () => deleteVideoTrack(track);
     const lane = document.createElement('div');
     lane.className = 'lane video video-extra';
@@ -5352,6 +5352,8 @@ $('lanes').onclick = event => {
 };
 connectTimelineRange();
 connectTimelineEdit();
+connectShortcuts();
+connectEditMenu();
 connectTrackMixer();
 {
   const bar = document.querySelector('.timeline .toolbar');
