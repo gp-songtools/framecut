@@ -96,7 +96,7 @@ const animatedEffectFields = {
   Vignette: ['focus'], 'Tilt Shift': ['radius'], 'Focus Pull': ['radius'], 'Smart Sharpen': ['edge'], 'Edge Glow': ['edge'],
   Fisheye: ['shift'], 'Wide Angle': ['shift'],
   'Film Grain': ['grain'], '1998': ['grain'], 'Super 8': ['grain', 'density'], 'Old Film': ['density'],
-  'Kodak/Fuji Film Emulations': ['grain', 'grade'], 'Film Scratches': ['density'],
+  'Kodak/Fuji Film Emulations': ['grade'], 'Film Scratches': ['density'],
   Dust: ['density', 'particle'], Wind: ['density'], Lightning: ['density'], DV: ['shift'], 'Fault Cassette': ['shift'], 'Vintage TV': ['pitch'], Sepia: ['sepia'],
   'Color Negative': ['saturation'], 'Paper Texture': ['density'], 'CRT Grid': ['pitch'], Fog: ['density'], Smoke: ['density'],
   Cartoon: ['levels', 'edge'], 'Comic Book': ['levels', 'edge'], 'Pencil Sketch': ['edge'], 'Ink Outline': ['edge'],

@@ -21,15 +21,9 @@ const artisticVideoEffects = ['Cartoon', 'Comic Book', 'Pencil Sketch', 'Ink Out
   'Halftone', 'Pop Art', videoNeonOutline, 'Manga Speed Lines', 'Posterize'];
 const splitVideoEffects = ['2-Screen', '3-Screen', '4-Screen', '9-Grid', 'Mirror', 'Kaleidoscope', 'Tunnel', 'Echo/Ghosting'];
 const frameVideoEffects = ['Film Frame', 'Polaroid Frame', 'Viewfinder', 'Letterbox', 'Rounded Corners', 'Neon Frame'];
-const filmStocks = {
-  'Kodak-style': 'saturate(1.19) sepia(.22) contrast(1.13) brightness(1.04)',
-  'Fuji-style': 'sepia(.17) hue-rotate(17deg) saturate(1.3) contrast(.95) brightness(1.07)'
-};
 const retroGrades = {
   DV: 'saturate(.75) contrast(1.24) brightness(1.03)',
-  '1998': 'saturate(.73) sepia(.26) hue-rotate(-9deg) contrast(.86) brightness(1.14)',
   'Fault Cassette': 'saturate(1.34) hue-rotate(-18deg) contrast(1.08)',
-  'Super 8': 'sepia(.34) saturate(1.3) contrast(1.13)',
   'Old Film': 'grayscale(.9) sepia(.38) contrast(1.24)',
   Camcorder: 'saturate(.8) contrast(1.13) hue-rotate(9deg)',
   Sepia: 'sepia(.8)',
@@ -324,24 +318,23 @@ function drawRetroVideoEffect(target, source, effect, elapsed, strength, surface
     drawFloatingDust(target, elapsed, strength, options);
     return;
   }
-  const selectedStock = effect === 'Kodak/Fuji Film Emulations';
-  const grade = selectedStock ? filmStocks[stock] ?? filmStocks['Kodak-style']
-    : effect === 'Sepia' ? 'sepia(' + .8 * presetRatio(options, 'sepia') + ')' : retroGrades[effect];
+  if (['Film Grain', 'Super 8', '1998', 'Kodak/Fuji Film Emulations'].includes(effect)) {
+    drawFilmLook(target, source, effect, elapsed, strength, surface, stock, options);
+    return;
+  }
+  const grade = effect === 'Sepia' ? 'sepia(' + .8 * presetRatio(options, 'sepia') + ')' : retroGrades[effect];
   const density = presetRatio(options, 'density');
   if (grade) {
-    const weave = effect === 'Super 8' || effect === 'Old Film';
+    const weave = effect === 'Old Film';
     const jitter = weave ? Math.sin(Math.floor(elapsed * 16) * 3) * unit * .008 : 0;
-    target.globalAlpha = strength * (selectedStock ? presetRatio(options, 'grade') : 1);
+    target.globalAlpha = strength;
     target.filter = grade;
     target.drawImage(source, jitter, -jitter * .64);
     target.filter = 'none';
   }
-  if (effect === 'Film Grain' || effect === 'Super 8' || effect === '1998' || selectedStock) {
-    paintFilmGrain(target, surface, elapsed, strength * (effect === 'Film Grain' ? .45 : effect === 'Super 8' ? .26 : .13), presetRatio(options, 'grain'));
-  }
   if (effect === 'Film Scratches' || effect === 'Old Film') paintFilmMarks(target, elapsed, strength, true, false, density);
-  if (effect === 'Dust' || effect === 'Super 8' || effect === 'Old Film') {
-    paintFilmMarks(target, elapsed, strength * (effect === 'Dust' ? 1 : .66), false, false, density);
+  if (effect === 'Old Film') {
+    paintFilmMarks(target, elapsed, strength * .66, false, false, density);
   }
   if (effect === 'Fault Cassette' || effect === 'DV') {
     const fault = effect === 'Fault Cassette';
@@ -372,9 +365,9 @@ function drawRetroVideoEffect(target, source, effect, elapsed, strength, surface
     target.fillText([Math.floor(frames / 1800), Math.floor(frames / 30) % 60, frames % 30]
       .map(value => String(value).padStart(2, '0')).join(':'), w * .951, h * .884);
   }
-  if (effect === 'Vintage TV' || effect === 'Super 8') {
-    const tv = effect === 'Vintage TV';
-    target.globalAlpha = strength * (tv ? .75 : .36);
+  if (effect === 'Vintage TV') {
+    const tv = true;
+    target.globalAlpha = strength * .75;
     const vignette = target.createRadialGradient(w / 2, h / 2, unit * .25, w / 2, h / 2, Math.hypot(w, h) * .54);
     vignette.addColorStop(0, '#03040900');
     vignette.addColorStop(1, '#030409');
@@ -883,7 +876,7 @@ function drawFrameVideoEffect(target, effect, elapsed, strength, bounds, options
 
 function drawLensDistortion(target, source, effect, elapsed, strength, surface, displacement) {
   const { width: w, height: h } = source;
-  const scale = Math.min(1, 320 / Math.max(w, h));
+  const scale = Math.min(1, 400 / Math.max(w, h));
   const width = Math.max(2, Math.round(w * scale));
   const height = Math.max(2, Math.round(h * scale));
   const scratch = surface('lensMapping', width, height);
@@ -892,7 +885,7 @@ function drawLensDistortion(target, source, effect, elapsed, strength, surface, 
   const pixels = scratch.getImageData(0, 0, width, height).data;
   const warped = scratch.createImageData(width, height);
   const fisheye = effect === 'Fisheye';
-  const power = strength * (fisheye ? .86 : .39) * (.94 + .06 * Math.sin(elapsed * 2)) * displacement;
+  const power = strength * (fisheye ? .86 : .7) * (.94 + .06 * Math.sin(elapsed * 2)) * displacement;
   for (let y = 0; y < height; y++) {
     const v = y / (height - 1) * 2 - 1;
     for (let x = 0; x < width; x++) {
@@ -916,34 +909,6 @@ function drawLensDistortion(target, source, effect, elapsed, strength, surface, 
     }
   }
   scratch.putImageData(warped, 0, 0);
-  target.globalAlpha = strength;
-  target.drawImage(scratch.canvas, 0, 0, w, h);
-}
-
-function drawSharpenEffect(target, source, strength, surface, threshold) {
-  const { width: w, height: h } = source;
-  const scale = Math.min(1, 480 / Math.max(w, h));
-  const width = Math.max(2, Math.round(w * scale));
-  const height = Math.max(2, Math.round(h * scale));
-  const scratch = surface('sharpen', width, height);
-  scratch.clearRect(0, 0, width, height);
-  scratch.drawImage(source, 0, 0, width, height);
-  const pixels = scratch.getImageData(0, 0, width, height).data;
-  const mask = scratch.createImageData(width, height);
-  const luma = i => (pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07);
-  const stride = width * 4;
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const i = y * stride + x * 4;
-      if (pixels[i + 3] < 245 || pixels[i - 1] < 245 || pixels[i + 7] < 245 ||
-          pixels[i - stride + 3] < 245 || pixels[i + stride + 3] < 245) continue;
-      const detail = luma(i) - (luma(i - 4) + luma(i + 4) + luma(i - stride) + luma(i + stride)) / 4;
-      if (Math.abs(detail) < 2 * threshold) continue;
-      mask.data[i] = mask.data[i + 1] = mask.data[i + 2] = detail > 0 ? 255 : 0;
-      mask.data[i + 3] = Math.min(134, Math.abs(detail) * 2.3);
-    }
-  }
-  scratch.putImageData(mask, 0, 0);
   target.globalAlpha = strength;
   target.drawImage(scratch.canvas, 0, 0, w, h);
 }
@@ -991,6 +956,8 @@ function drawBlurVideoEffect(target, source, effect, elapsed, strength, surface,
   target.globalCompositeOperation = 'source-atop';
   if (effect === 'Fisheye' || effect === 'Wide Angle') {
     drawLensDistortion(target, source, effect, elapsed, strength, surface, presetRatio(options, 'shift'));
+  } else if (effect === 'Lens Blur') {
+    drawLensBlur(target, source, strength, surface, radius);
   } else if (effect === 'Smart Sharpen') {
     drawSharpenEffect(target, source, strength, surface, presetRatio(options, 'edge'));
   } else if (effect === 'Edge Glow') {
@@ -1015,23 +982,18 @@ function drawBlurVideoEffect(target, source, effect, elapsed, strength, surface,
   } else {
     const radial = effect === 'Radial Blur';
     const zoom = effect === 'Zoom Blur';
-    const lens = effect === 'Lens Blur';
     const motion = effect === 'Motion Blur';
     const motionAngle = presetValue(options, 'angle') * Math.PI / 180;
-    const distance = unit * strength * (lens ? .035 : motion ? .14 : .17) * radius;
+    const distance = unit * strength * (motion ? .14 : .17) * radius;
     for (let pass = 1; pass <= 8; pass++) {
       const phase = pass / 8;
       const offset = (pass - 4.5) / 4;
-      const angle = pass * Math.PI / 4;
       target.save();
-      target.globalAlpha = strength * (lens ? .17 : .12);
+      target.globalAlpha = strength * .12;
       target.translate(w / 2, h / 2);
       if (radial) target.rotate(offset * strength * .43 * radius);
       else if (zoom) target.scale(1 + phase * strength * .36 * radius, 1 + phase * strength * .36 * radius);
-      else if (lens) {
-        target.filter = 'brightness(1.13)';
-        target.translate(Math.cos(angle) * distance, Math.sin(angle) * distance);
-      } else {
+      else {
         target.translate(motion ? Math.cos(motionAngle) * offset * distance : offset * distance,
           motion ? Math.sin(motionAngle) * offset * distance : Math.sin(elapsed * 3) * phase * distance * .11);
       }
@@ -1050,23 +1012,25 @@ function drawLightVideoEffect(target, source, effect, elapsed, strength, surface
   target.globalCompositeOperation = 'source-atop';
   target.globalAlpha = strength;
   if (effect === 'Bloom' || effect === 'Chromatic Glow') {
-    const glow = surface('lightImage');
-    glow.clearRect(0, 0, w, h);
+    // The glow is soft by nature, so it is made on a quarter-size canvas (a full-size CSS blur is far slower) and scaled up.
+    const q = 4;
+    const glow = surface('lightGlow', Math.max(2, Math.round(w / q)), Math.max(2, Math.round(h / q)));
+    glow.clearRect(0, 0, glow.canvas.width, glow.canvas.height);
     const bloom = effect === 'Bloom';
     // Softness 0 is the crisp, highlight-driven bloom; 100 is the wide, even soft glow (the old Soft Glow look).
     const softness = bloom ? presetRatio(options, 'softness') : 0;
     glow.save();
     if (bloom) {
-      glow.filter = 'blur(' + unit * (.021 + .019 * softness) * radiusScale + 'px) ' +
+      glow.filter = 'blur(' + unit * (.021 + .019 * softness) * radiusScale / q + 'px) ' +
         'contrast(' + (2.4 - 1.4 * softness) + ') brightness(' + (1.18 + .06 * softness) + ') saturate(' + (1 - .3 * softness) + ')';
-      glow.drawImage(source, 0, 0);
+      glow.drawImage(source, 0, 0, glow.canvas.width, glow.canvas.height);
     } else {
-      const shift = unit * (.014 + .005 * drift) * presetRatio(options, 'shift');
-      glow.filter = 'blur(' + unit * .032 * radiusScale + 'px) saturate(3) hue-rotate(70deg)';
-      glow.drawImage(source, -shift, 0);
+      const shift = unit * (.014 + .005 * drift) * presetRatio(options, 'shift') / q;
+      glow.filter = 'blur(' + unit * .032 * radiusScale / q + 'px) saturate(3) hue-rotate(70deg)';
+      glow.drawImage(source, -shift, 0, glow.canvas.width, glow.canvas.height);
       glow.globalCompositeOperation = 'screen';
-      glow.filter = 'blur(' + unit * .029 * radiusScale + 'px) saturate(2.7) hue-rotate(-75deg)';
-      glow.drawImage(source, shift, 0);
+      glow.filter = 'blur(' + unit * .029 * radiusScale / q + 'px) saturate(2.7) hue-rotate(-75deg)';
+      glow.drawImage(source, shift, 0, glow.canvas.width, glow.canvas.height);
     }
     glow.restore();
     const screenAlpha = strength * (bloom ? .57 * (1 - softness) : .5);
@@ -1076,14 +1040,14 @@ function drawLightVideoEffect(target, source, effect, elapsed, strength, surface
       combined.drawImage(source, 0, 0);
       combined.save();
       combined.globalCompositeOperation = 'screen';
-      combined.drawImage(glow.canvas, 0, 0);
+      combined.drawImage(glow.canvas, 0, 0, w, h);
       combined.restore();
       target.globalAlpha = screenAlpha;
       target.drawImage(combined.canvas, 0, 0);
     }
     if (softness > 0) {
       target.globalAlpha = strength * .34 * softness;
-      target.drawImage(glow.canvas, 0, 0);
+      target.drawImage(glow.canvas, 0, 0, w, h);
     }
   } else if (effect === 'Lens Flare') {
     const x = w * (.22 + drift * .16);
@@ -2236,7 +2200,7 @@ function effectSettings(clip) {
     row.className = 'field visual-choice';
     row.textContent = 'Film stock';
     const select = document.createElement('select');
-    for (const name of Object.keys(filmStocks)) select.add(new Option(name));
+    for (const name of Object.keys(filmStockLooks)) select.add(new Option(name));
     select.value = clip.filmStock ?? 'Kodak-style';
     select.onchange = () => {
       remember();

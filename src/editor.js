@@ -312,7 +312,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   const surfaces = effectSurfaces.get(frame);
   const surface = (name, width = w, height = h) => {
     const ctx = surfaces[name] ??= document.createElement('canvas').getContext('2d', {
-      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'sharpen', 'artSample', 'bodyWarpPixels'].includes(name)
+      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'lensSmall', 'artSample', 'bodyWarpPixels'].includes(name)
     });
     if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
       ctx.canvas.width = width;
@@ -3130,7 +3130,8 @@ function renderPresets() {
     preview.setAttribute('aria-hidden', 'true');
     const output = preview.getContext('2d');
     const paint = elapsed => paintPreview(output, elapsed);
-    const poster = beatFlashEffects.includes(type) || (kind === 'effect' && ['Strobe', 'Flash', 'Lightning'].includes(type)) ? .07
+    const poster = beatFlashEffects.includes(type) || (kind === 'effect' && ['Strobe', 'Flash'].includes(type)) ? .07
+      : kind === 'effect' && type === 'Lightning' ? .69 // the first strike lands at 0.64 s
       : type === 'Beat Sync' ? .87 : .55;
     if (type === 'AI-assisted') tile.title = 'Choose a transition using local image analysis';
     paint(poster);
@@ -5193,7 +5194,7 @@ async function renderExport() {
     await Promise.all([...details].map(loadBodyDetailModel));
     const order = videoTrackOrder();
     const beatAssets = new Set();
-    if (clips.some(clip => beatFlashEffects.includes(clip.effect))) {
+    if (clips.some(clip => (beatFlashEffects.includes(clip.effect) || beatBurstEffects.includes(clip.effect)))) {
       for (const asset of effectAudioAssets()) beatAssets.add(asset);
     }
     for (const clip of order) {

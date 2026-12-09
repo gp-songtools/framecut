@@ -69,8 +69,10 @@ function particleSprite(name) {
   });
 }
 
-function particleLayer(target, key) {
-  const { width, height } = target.canvas;
+// `divisor` makes a reduced layer for soft effects (smoke); finishParticleLayer scales it back up.
+function particleLayer(target, key, divisor = 1) {
+  const width = Math.max(2, Math.round(target.canvas.width / divisor));
+  const height = Math.max(2, Math.round(target.canvas.height / divisor));
   const id = key + width + 'x' + height;
   let ctx = particleLayers.get(id);
   if (!ctx) {
@@ -90,7 +92,9 @@ function particleLayer(target, key) {
 function finishParticleLayer(target, layer, alpha) {
   target.globalCompositeOperation = 'source-atop';
   target.globalAlpha = clamp(alpha, 0, 1);
-  target.drawImage(layer.canvas, 0, 0);
+  target.imageSmoothingEnabled = true;
+  target.imageSmoothingQuality = 'low';
+  target.drawImage(layer.canvas, 0, 0, target.canvas.width, target.canvas.height);
   target.globalAlpha = 1;
 }
 
@@ -223,7 +227,8 @@ function drawSparks(target, elapsed, strength, options, beat) {
 function drawFloatingDust(target, elapsed, strength, options) {
   const { width: w, height: h } = target.canvas;
   const unit = Math.min(w, h);
-  const layer = particleLayer(target, 'dust');
+  const layer = particleLayer(target, 'dust', 2);
+  layer.setTransform(.5, 0, 0, .5, 0, 0);
   const size = presetRatio(options, 'particle');
   const count = Math.round(120 * presetRatio(options, 'density'));
   const bokeh = particleSprite('bokeh');
@@ -242,7 +247,7 @@ function drawFloatingDust(target, elapsed, strength, options) {
   layer.rotate(angle - Math.PI / 2);
   const shaft = layer.createLinearGradient(-unit * .6, 0, unit * .6, 0);
   shaft.addColorStop(0, 'rgba(255,240,205,0)');
-  shaft.addColorStop(.5, 'rgba(255,240,205,.16)');
+  shaft.addColorStop(.5, 'rgba(255,240,205,.24)');
   shaft.addColorStop(1, 'rgba(255,240,205,0)');
   layer.fillStyle = shaft;
   layer.fillRect(-unit * .6, 0, unit * 1.2, Math.hypot(w, h) * 1.2);
@@ -269,7 +274,7 @@ function drawFloatingDust(target, elapsed, strength, options) {
     if (near) drawSprite(layer, bokeh, x, y, radius, alpha);
     else drawSprite(layer, mote, x, y, radius * (1.6 + twinkle * .8), alpha);
   }
-  finishParticleLayer(target, layer, strength * 1.15);
+  finishParticleLayer(target, layer, strength * 1.5);
 }
 
 // ---------------------------------------------------------------- Wind
@@ -277,7 +282,7 @@ function drawFloatingDust(target, elapsed, strength, options) {
 function drawWindGusts(target, source, elapsed, strength, options) {
   const { width: w, height: h } = target.canvas;
   const unit = Math.min(w, h);
-  const gust = .22 + .78 * (.5 + .5 * Math.sin(elapsed * .75 + .5) * Math.sin(elapsed * .29 + 1.3));
+  const gust = .45 + .55 * (.5 + .5 * Math.sin(elapsed * .75 + .5) * Math.sin(elapsed * .29 + 1.3));
   const slope = .2;
   // Directional smear: faint ghosts of the picture pushed along the wind.
   target.globalCompositeOperation = 'source-atop';
@@ -295,11 +300,11 @@ function drawWindGusts(target, source, elapsed, strength, options) {
     const x = w * (phase * 1.5 - .25);
     const y = h * (-.05 + 1.1 * pn(i, 3)) + (x - w / 2) * Math.tan(slope) + Math.sin(elapsed * 1.7 + i) * unit * .012;
     const length = unit * (.22 + .75 * pn(i, 4)) * (.55 + .45 * gust);
-    const thickness = Math.max(1.2, unit * (.0018 + .0028 * pn(i, 5)));
+    const thickness = Math.max(1.6, unit * (.0026 + .004 * pn(i, 5)));
     layer.setTransform(1, 0, 0, 1, 0, 0);
     layer.translate(x, y);
     layer.rotate(slope);
-    layer.globalAlpha = clamp((.25 + .5 * pn(i, 6)) * Math.sin(phase * Math.PI) ** .7 * gust, 0, 1);
+    layer.globalAlpha = clamp((.3 + .5 * pn(i, 6)) * Math.sin(phase * Math.PI) ** .7 * gust, 0, 1);
     layer.drawImage(i % 3 ? white : dust, -length / 2, -thickness * 1.5, length, thickness * 3);
   }
   // Flecks and a few tumbling leaves carried along.
@@ -375,14 +380,14 @@ function smokeTexture(seed) {
 }
 
 function drawSmoke(target, elapsed, strength, options) {
-  const { width: w, height: h } = target.canvas;
-  const layer = particleLayer(target, 'smoke');
+  const layer = particleLayer(target, 'smoke', 4);
+  const { width: w, height: h } = layer.canvas;
   const density = presetRatio(options, 'density');
   layer.imageSmoothingEnabled = true;
   layer.imageSmoothingQuality = 'high';
   const specs = [
-    { texture: 1, scale: 1.35, rise: .045, drift: .01, alpha: .55, warp: .045, strips: 34 },
-    { texture: 2, scale: 1.8, rise: .07, drift: -.014, alpha: .5, warp: .04, strips: 34 },
+    { texture: 1, scale: 1.35, rise: .045, drift: .01, alpha: .55, warp: 0, strips: 1 },
+    { texture: 2, scale: 1.8, rise: .07, drift: -.014, alpha: .5, warp: 0, strips: 1 },
     { texture: 1, scale: 2.6, rise: .1, drift: .02, alpha: .42, warp: 0, strips: 1 },
     { texture: 2, scale: 3.4, rise: .14, drift: -.03, alpha: .34, warp: 0, strips: 1 }];
   specs.forEach((spec, index) => {
@@ -401,8 +406,14 @@ function drawSmoke(target, elapsed, strength, options) {
       const mid = (y + rowHeight / 2) / h;
       const swirl = spec.warp ? (Math.sin(mid * 6.283 * 1.3 + elapsed * .55 + index * 1.9) +
         .45 * Math.sin(mid * 6.283 * 3.1 - elapsed * .9 + index)) * spec.warp * tileW : 0;
+      // Whole-pixel clip per strip: strips never overlap, so no seams show where they meet.
+      layer.save();
+      layer.beginPath();
+      layer.rect(0, y, w, rowHeight);
+      layer.clip();
       layer.setTransform(sx, 0, 0, sy, -offsetX + swirl, offsetY);
-      layer.fillRect((0 + offsetX - swirl) / sx, (y - offsetY) / sy, w / sx + 1, (rowHeight + 1) / sy);
+      layer.fillRect((offsetX - swirl) / sx, (y - offsetY) / sy, w / sx + 1, rowHeight / sy + 1);
+      layer.restore();
     }
   });
   layer.setTransform(1, 0, 0, 1, 0, 0);
