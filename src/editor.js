@@ -1107,6 +1107,7 @@ function incomingSource(entry) {
 // Keep a clone on the source time for this timeline position. While playing it plays muted and is drift-corrected
 // like the main element; while paused it is seeked (before drawing) and stays paused.
 function syncIncoming(entry, rawTarget, playing, rate = 1) {
+  // Plain-cut clones are drift-corrected tightly: they are drawn at the cut, so a lag of a few frames would show.
   const media = entry.media;
   // Past the media (or before it) the boundary frame is held, one frame short of the end so it stays decodable.
   const last = Number.isFinite(media.duration) ? Math.max(0, media.duration - 1 / 30) : Infinity;
@@ -1116,7 +1117,7 @@ function syncIncoming(entry, rawTarget, playing, rate = 1) {
   entry.target = target;
   entry.targetAt = performance.now();
   if (media.playbackRate !== rate) media.playbackRate = rate;
-  const tolerance = playing ? .08 : .025;
+  const tolerance = playing ? (entry.plain ? .035 : .08) : .025;
   if (Math.abs(media.currentTime - target) > tolerance && (!media.seeking || !playing && Math.abs(entry.seekTo - target) > tolerance)) {
     entry.seekTo = target;
     media.currentTime = target;
@@ -1132,6 +1133,13 @@ function syncIncoming(entry, rawTarget, playing, rate = 1) {
 // Only cuts near the playhead keep live clones: windows that start within the lookahead (4 s playing or
 // exporting, 2 s paused) or are still in progress / handing off, nearest first, at most incomingCap clones.
 const incomingCap = 4;
+// Plain cuts (no transition) are warmed like zero-length transitions: the incoming clone waits paused just before the in-point
+// and starts playing this long before the cut, so playback latency is corrected before the cut and it is already in sync at the cut.
+const plainLead = .4;
+// The incoming clip's own element also gets this long ahead of a plain cut to seek and decode (different asset only).
+const plainPreseek = 1.5;
+// The clone keeps drawing at least this long after the cut, so the element's first presented frames never reach the screen.
+const plainHold = 0;
 const handoffGood = { id: '', count: 0, doneAt: 0 };
 
 // Media time of the frame an element last presented (requestVideoFrameCallback), which can trail currentTime.
@@ -1167,9 +1175,15 @@ function rebuildTransitionCuts() {
   transitionCuts = [];
   const order = videoTrackOrder();
   for (const clip of order) {
-    const next = clip.transition && nextVisual(clip, order);
-    const setting = next && cutTransition(clip, next);
-    if (!setting) continue;
+    const next = nextVisual(clip, order);
+    if (!next) continue;
+    const setting = clip.transition && cutTransition(clip, next);
+    if (!setting) {
+      // Plain cut: only the incoming clone is warmed (no outgoing side, no window).
+      if (assets.get(next.asset)?.type === 'video') transitionCuts.push({ plain: true, ws: next.at, we: next.at + 2, outEnd: -Infinity, inKey: 'in:' + next.id, inAsset: assets.get(next.asset),
+        inAssetId: next.asset, inStart: next.start, inAt: Math.max(0, next.start - plainLead), outKey: '', outAsset: null, outAt: 0, stamp: next.id });
+      continue;
+    }
     const span = transitionDuration(clip, next, setting.duration);
     // Centred window: the incoming clone starts span / 2 before the in-point, the outgoing clone runs past the out-point.
     const remapped = setting.type === 'Speed Ramp' || setting.type === 'Slow-Motion Blur';
@@ -1224,7 +1238,7 @@ function updateIncomingWindow(position, fast = false, force = false) {
   }
   for (let i = 0; i < count; i++) {
     const cut = wantedCuts[i];
-    const idle = position < cut.ws - incomingLead;
+    const idle = position < cut.ws - (cut.plain ? plainLead : incomingLead);
     const warm = (key, asset, at) => {
       const entry = asset && incomingMedia(asset, key);
       if (entry && idle && Math.abs(entry.media.currentTime - at) > .025) {
@@ -2727,12 +2741,28 @@ function renderFrame(position, running = false, preciseSeek = false) {
   const outAsset = outClip && assets.get(outClip.asset);
   const inAsset = inClip && assets.get(inClip.asset);
   if (visibleAsset?.type === 'video') audible.set(visual.asset, visual);
+  // Different asset starting at the next plain cut: seek its element to the in-point ahead of time (kept paused) and keep
+  // reading it, so its decoder and audio are ready and its first real frame is not stale. Never touches the visible asset.
+  let preseek;
+  if (running && !preciseSeek) {
+    for (const cut of transitionCuts) {
+      if (!cut.plain || position >= cut.ws || position < cut.ws - plainPreseek || cut.inAssetId === visual?.asset) continue;
+      if (audible.has(cut.inAssetId) || overlays.some(item => item.asset === cut.inAssetId)) continue;
+      (preseek ??= new Map()).set(cut.inAssetId, clamp(cut.inStart, 0, cut.inAsset.duration));
+    }
+  }
   for (const [assetId, asset] of assets) {
     if (asset.type === 'image') continue;
     const clip = audible.get(assetId);
     const media = asset.media;
     if (!clip) {
       media.pause();
+      const wanted = preseek?.get(assetId);
+      if (wanted !== undefined && !media.seeking) {
+        if (Math.abs(media.currentTime - wanted) > .025) media.currentTime = wanted;
+        else if (media.readyState >= 2) handoffProbe.drawImage(media, 0, 0, 2, 2);
+        trackPresented(media);
+      }
       continue;
     }
     const target = clamp(clip.start + position - clip.at, 0, asset.duration);
@@ -2780,6 +2810,15 @@ function renderFrame(position, running = false, preciseSeek = false) {
       outgoing = outEntry;
     }
   }
+  // Just before a plain cut the clone starts playing from slightly ahead of the in-point, so it is in sync at the cut.
+  for (const cut of transitionCuts) {
+    if (!cut.plain || position >= cut.ws || position < cut.ws - plainLead) continue;
+    const entry = incomingClones.get(cut.inKey);
+    if (!entry || entry.asset !== cut.inAsset) continue;
+    entry.plain = true;
+    liveIncoming.add(entry);
+    syncIncoming(entry, cut.inStart + position - cut.ws, playingIncoming);
+  }
   // The incoming clip's own element only starts decoding at the cut and shows stale frames until it has presented fresh
   // ones: keep drawing from its clone, which is already in sync, until the element has presented the right frame for a few
   // frames in a row (at most 2 s).
@@ -2791,9 +2830,9 @@ function renderFrame(position, running = false, preciseSeek = false) {
       const wanted = visual.start + position - visual.at;
       const main = visibleAsset.media;
       trackPresented(main);
-      const ready = !main.seeking && main.readyState >= 2 && Math.abs((main.presentedTime ?? NaN) - wanted) <= 1.5 / 30;
+      const ready = !main.seeking && main.readyState >= 2 && Math.abs((main.presentedTime ?? NaN) - wanted) <= (entry.plain ? 1 : 1.5) / 30;
       if (handoffGood.id !== visual.id) Object.assign(handoffGood, { id: visual.id, count: 0 });
-      handoffGood.count = ready ? handoffGood.count + 1 : 0;
+      handoffGood.count = ready && position - visual.at >= plainHold ? handoffGood.count + 1 : 0;
       if (handoffGood.count >= 3) {
         Object.assign(handoffGood, { id: visual.id + ':done', doneAt: position });
       } else {
