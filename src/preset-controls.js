@@ -5,10 +5,18 @@ const presetControls = {
   speed: percentControl('Speed (%)', 0, 300),
   pulse: percentControl('Flash decay (%)', 25, 250),
   tone: percentControl('Flash colour (0 black, 50 both, 100 white)', 0, 100, 50),
+  palette: percentControl('Colours (0 club, 50 warm, 100 cool)', 0, 100, 0),
+  pulses: { label: 'Pulses per beat', min: 1, max: 3, initial: 2, step: '1' },
+  flash: percentControl('Flash colour (0 black, 100 white)', 0, 100, 100),
+  rimHue: { label: 'Rim colour (hue °)', min: 0, max: 360, initial: 320, step: '1' },
+  rimWidth: percentControl('Rim width (%)', 10, 300),
+  rimPulse: percentControl('Rim pulse (%)', 0, 100, 40),
+  dim: percentControl('Dim background (%)', 0, 100, 35),
   fade: percentControl('Fade (%)', 0, 100, 0),
   movement: percentControl('Motion amount (%)', 10, 175),
   shift: percentControl('Displacement (%)'),
   radius: percentControl('Blur radius (%)'),
+  angle: { label: 'Angle (°, 0 horizontal)', min: 0, max: 180, initial: 45, step: '1' },
   focus: percentControl('Focus area (%)', 25, 180),
   glow: percentControl('Glow size (%)', 10, 220),
   smokeDensity: percentControl('Smoke density (%)', 0, 200),
@@ -77,7 +85,7 @@ const weatherParticleEffects = ['Rain', 'Snow', 'Sparks', 'Embers', 'Cherry Blos
 const screenGridEffects = ['2-Screen', '3-Screen', '4-Screen', '9-Grid'];
 const animatedEffectFields = {
   'Camera Shake': ['movement'], 'Playful Pendulum': ['movement'], 'Rebound Swing': ['movement'],
-  'Flash Vibration': ['movement'], 'Beat Zoom': ['movement'], 'Black and White Flash': ['tone'],
+  'Flash Vibration': ['movement'], 'Beat Zoom': ['movement'], 'Black and White Flash': ['tone'], 'Club Strobe': ['palette', 'pulses'], Strobe: ['flash'],
   'RGB Split': ['shift'], VHS: ['shift', 'pitch', 'density'], Pixelate: ['pixel'], Scanlines: ['pitch'],
   'TV Static': ['pixel'], 'Signal Loss': ['shift'], 'Chromatic Screen Tear': ['shift'],
   'Wave Distortion': ['shift'], Ripple: ['shift'], Liquid: ['shift'], 'Data Moshing': ['shift', 'density'], 'Cyberpunk Glitch': ['shift', 'density'],
@@ -107,6 +115,7 @@ function videoEffectControlNames(effect) {
   if (screenGridEffects.includes(effect)) names.push('gap');
   if (weatherParticleEffects.includes(effect)) names.push('density', 'particle');
   if (['Gaussian Blur', 'Motion Blur', 'Chrome Blur', 'Radial Blur', 'Zoom Blur', 'Lens Blur'].includes(effect)) names.push('radius');
+  if (effect === 'Motion Blur') names.push('angle');
   if (beatFlashEffects.includes(effect)) names.push('pulse');
   else if (!staticVideoEffects.includes(effect)) names.push('speed');
   return names;

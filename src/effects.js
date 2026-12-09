@@ -171,6 +171,36 @@ function drawTrendingEffect(target, source, effect, elapsed, strength, beat, opt
   }
 }
 
+const clubPalettes = [
+  ['#ff2bd6', '#18e6ff', '#ffb000', '#7dff2e'],
+  ['#ff2a2a', '#ff8a00', '#ffc400', '#ff3d8b'],
+  ['#18e6ff', '#2f6bff', '#9b4dff', '#14f0b0']
+];
+
+// Coloured club lights: every beat takes the next colour and hits with 1-3 hard on/off pulses. `beat` is the
+// encoded value from flashStrengthAt (beat number + 1, plus the seconds since that beat).
+function drawClubStrobe(target, w, h, strength, beat, options) {
+  const index = beat < 1 ? 0 : Math.floor(beat) - 1;
+  const age = beat < 1 ? .24 * (1 - Math.sqrt(beat)) : beat % 1;
+  const ratio = presetRatio(options, 'pulse');
+  const count = Math.round(presetValue(options, 'pulses'));
+  const spacing = .11 * ratio;
+  const slot = Math.floor(age / spacing);
+  if (slot >= count || age - slot * spacing >= spacing * .5) return;
+  const amp = [1, .8, .6][slot] * strength;
+  const palette = clubPalettes[presetValue(options, 'palette') < 34 ? 0 : presetValue(options, 'palette') < 67 ? 1 : 2];
+  const color = palette[index % palette.length];
+  const unit = Math.min(w, h);
+  const x = w * (.18 + .64 * ((index * .382) % 1));
+  target.globalAlpha = amp * .55;
+  target.fillStyle = color;
+  target.fillRect(0, 0, w, h);
+  target.globalAlpha = amp;
+  drawLightBeams(target, x, -h * .05, Math.hypot(w, h), Math.PI / 2 + Math.sin(index * 2.1) * .5, .95, 5, color, index);
+  target.globalAlpha = amp * .8;
+  paintRadialLight(target, x, h * .04, unit * .55, '#ffffff');
+}
+
 function drawPartyVideoEffect(target, source, effect, elapsed, strength, beat, options) {
   const { width: w, height: h } = source;
   const unit = Math.min(w, h);
@@ -204,6 +234,10 @@ function drawPartyVideoEffect(target, source, effect, elapsed, strength, beat, o
     const zoom = 1 + amount * presetRatio(options, 'movement') * .34;
     target.globalAlpha = Math.min(1, beat * 3) * strength;
     target.drawImage(source, w * (1 - zoom) / 2, h * (1 - zoom) / 2, w * zoom, h * zoom);
+    return;
+  }
+  if (effect === 'Club Strobe') {
+    drawClubStrobe(target, w, h, strength, beat, options);
     return;
   }
   const alternating = effect === 'Black and White Flash';
@@ -1006,8 +1040,9 @@ function drawBlurVideoEffect(target, source, effect, elapsed, strength, surface,
     const radial = effect === 'Radial Blur';
     const zoom = effect === 'Zoom Blur';
     const lens = effect === 'Lens Blur';
-    const oblique = effect === 'Motion Blur';
-    const distance = unit * strength * (lens ? .035 : oblique ? .115 : .17) * radius;
+    const motion = effect === 'Motion Blur';
+    const motionAngle = presetValue(options, 'angle') * Math.PI / 180;
+    const distance = unit * strength * (lens ? .035 : motion ? .14 : .17) * radius;
     for (let pass = 1; pass <= 8; pass++) {
       const phase = pass / 8;
       const offset = (pass - 4.5) / 4;
@@ -1021,7 +1056,8 @@ function drawBlurVideoEffect(target, source, effect, elapsed, strength, surface,
         target.filter = 'brightness(1.13)';
         target.translate(Math.cos(angle) * distance, Math.sin(angle) * distance);
       } else {
-        target.translate(offset * distance, oblique ? offset * distance * .75 : Math.sin(elapsed * 3) * phase * distance * .11);
+        target.translate(motion ? Math.cos(motionAngle) * offset * distance : offset * distance,
+          motion ? Math.sin(motionAngle) * offset * distance : Math.sin(elapsed * 3) * phase * distance * .11);
       }
       target.drawImage(source, -w / 2, -h / 2);
       target.restore();
@@ -1162,9 +1198,13 @@ function drawLightVideoEffect(target, source, effect, elapsed, strength, surface
     target.fillRect(0, 0, w, h);
     paintRadialLight(target, x, h * .45, unit * .32, '#fbdbab');
   } else {
-    const pulse = Math.max(0, 1 - (elapsed % .85) / .23) ** 2;
-    target.globalAlpha *= .56 * pulse;
-    target.fillStyle = '#f5f9ff';
+    // Square-wave strobe: the whole frame is on for 40% of every cycle (4-14 flashes a second from Speed).
+    const rate = 4 + 10 * Math.min(1, presetRatio(options, 'speed') / 2);
+    if ((elapsed * rate) % 1 >= .4) return;
+    target.globalAlpha = strength;
+    target.globalCompositeOperation = 'source-atop';
+    const white = presetValue(options, 'flash') / 100;
+    target.fillStyle = 'rgb(' + Array(3).fill(Math.round(255 * white)).join(',') + ')';
     target.fillRect(0, 0, w, h);
   }
 }
@@ -1960,7 +2000,55 @@ function drawShatteredSubject(target, image, torso, elapsed, strength, range) {
   }
 }
 
-function drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject) {
+// Opaque black cut-out with a pulsing coloured rim light along the mask edge and an optional darkened background.
+function drawShadowSilhouette(target, layer, surface, w, h, elapsed, opacity, options) {
+  const unit = Math.min(w, h);
+  const width = presetRatio(options, 'rimWidth');
+  const pulse = presetRatio(options, 'rimPulse') * (.5 + .5 * Math.sin(elapsed * Math.PI * 1.6));
+  const rimAlpha = opacity * (1 - .7 * pulse);
+  const color = 'hsl(' + presetValue(options, 'rimHue') + ' 100% 62%)';
+  const dim = presetRatio(options, 'dim');
+  layer.save();
+  layer.globalCompositeOperation = 'source-in';
+  layer.fillStyle = '#000';
+  layer.fillRect(0, 0, w, h);
+  layer.restore();
+  const rim = surface('shadowRim');
+  rim.save();
+  rim.clearRect(0, 0, w, h);
+  rim.filter = 'blur(' + unit * .022 * width + 'px)';
+  rim.drawImage(layer.canvas, 0, 0);
+  rim.filter = 'none';
+  rim.globalCompositeOperation = 'source-in';
+  rim.fillStyle = color;
+  rim.fillRect(0, 0, w, h);
+  rim.globalCompositeOperation = 'source-over';
+  const reach = unit * .0045 * width;
+  rim.filter = 'blur(' + reach * .6 + 'px)';
+  for (let i = 0; i < 12; i++) {
+    const angle = i / 12 * Math.PI * 2;
+    rim.drawImage(layer.canvas, Math.cos(angle) * reach, Math.sin(angle) * reach);
+  }
+  rim.filter = 'none';
+  rim.globalCompositeOperation = 'source-in';
+  rim.fillStyle = color;
+  rim.fillRect(0, 0, w, h);
+  rim.globalCompositeOperation = 'destination-out';
+  rim.drawImage(layer.canvas, 0, 0);
+  rim.restore();
+  target.globalAlpha = opacity * dim * .8;
+  target.fillStyle = '#000';
+  target.fillRect(0, 0, w, h);
+  target.globalAlpha = opacity;
+  target.drawImage(layer.canvas, 0, 0);
+  target.globalAlpha = rimAlpha;
+  target.drawImage(rim.canvas, 0, 0);
+  target.globalAlpha = rimAlpha * .5;
+  target.globalCompositeOperation = 'lighter';
+  target.drawImage(rim.canvas, 0, 0);
+}
+
+function drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject, options) {
   const body = subject.bodySource;
   if (!body || (body.media.readyState ?? 2) < 2) return;
   const opacity = strength * (body.pose?.opacity ?? 1);
@@ -1997,6 +2085,10 @@ function drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject
     layer.restore();
     target.globalAlpha = opacity * .22;
     target.drawImage(layer.canvas, 0, 0);
+    return;
+  }
+  if (effect === 'Shadow Silhouette') {
+    drawShadowSilhouette(target, layer, surface, w, h, elapsed, opacity, options);
     return;
   }
   layer.save();
@@ -2122,7 +2214,7 @@ function effectSettings(clip) {
     row.append(select);
     fields.push(row);
   }
-  const adjustments = videoEffectSettings(clip);
+  const adjustments = videoEffectSettings(clip, clip.effect === 'Shadow Silhouette' ? ['rimHue', 'rimWidth', 'rimPulse', 'dim'] : undefined);
   if (adjustments) fields.push(adjustments);
   fields.push(effectIntensityField(clip));
   return fields;

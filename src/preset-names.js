@@ -15,21 +15,27 @@ const LEGACY_PRESET_NAMES = (() => {
     'Black flash': { name: 'Black and White Flash', options: { tone: 0 } },
     'White flash': { name: 'Black and White Flash', options: { tone: 100 } },
     'Digital Artifacts': 'Data Moshing',
-    'Oblique Blur': 'Motion Blur',
+    // A pre-merge 'Motion Blur' (horizontal) cannot be told apart from a current one, so it opens at the default 45 degrees.
+    'Oblique Blur': { name: 'Motion Blur', options: { angle: 45 } },
     'Split Clone': 'Shadow Clone',
     'Neon Outline': 'Body Neon Outline'
   };
   const transition = {
     'Zoom In': 'Zoom Through', 'Zoom Out': 'Zoom Back', Flicker: 'Flicker Cut', 'RGB Split': 'RGB Split Cut', Whirl: 'Whirl Twist'
   };
-  family(transition, 'Wipe', 'Sweep');
-  family(transition, 'Slide', 'Glide');
-  family(transition, 'Swipe', 'Streak');
+  // Transitions have their standard names back (Wipe, Slide, Swipe); projects saved after the temporary Sweep / Glide / Streak
+  // rename map back. Projects saved before it already use the standard names, so they need no entry. The animations were renamed
+  // instead (In / Out), per slot, so 'Wipe Left' means a transition only in the transition slot.
+  family(transition, 'Sweep', 'Wipe');
+  family(transition, 'Glide', 'Slide');
+  family(transition, 'Streak', 'Swipe');
   const miniZoom = { name: 'Mini Zoom', options: { fade: 100 } };
   const entrance = {
+    ...Object.fromEntries(['Slide', 'Swipe'].flatMap(f => directions.map(d => [f + ' ' + d, f + ' In ' + d]))),
     'Mini-Zoom + Fade': miniZoom, 'RGB Split': 'RGB Shift', Pendulum: 'Pendulum Swing', Strobe: 'Strobe Blink', Unfold: 'Vertical Unfold'
   };
   const exit = {
+    ...Object.fromEntries(['Slide', 'Wipe', 'Swipe'].flatMap(f => directions.map(d => [f + ' ' + d, f + ' Out ' + d]))),
     'Mini-Zoom + Fade': miniZoom, 'RGB Split': 'RGB Shift', 'Page Curl': 'Curl Away', Pendulum: 'Pendulum Swing', Strobe: 'Strobe Blink'
   };
   const combo = { '3D Zoom': '3D Zoom Pulse', Flip: 'Flip Over' };

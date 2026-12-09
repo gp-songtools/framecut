@@ -36,14 +36,15 @@ const comboGroups = {
 const comboTypes = Object.values(comboGroups).flat();
 const basicTransitions = ['Page Curl', 'Cross Dissolve', 'Luma Wipe'];
 const motionDirections = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
-const slideAnimations = ['Slide', 'Swipe', 'Push'].flatMap(family =>
+// Animation names carry In / Out so they never clash with the cut transitions Wipe, Slide and Swipe (Left / Right / Up / Down).
+const slideAnimations = ['Slide In', 'Swipe In', 'Push'].flatMap(family =>
   Object.keys(motionDirections).map(direction => family + ' ' + direction));
 const slideExitAnimations = [
-  ...['Slide', 'Wipe', 'Swipe', 'Push'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
+  ...['Slide Out', 'Wipe Out', 'Swipe Out', 'Push'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
   'Drop Out', 'Fly Out'
 ];
 const motionPresets = [
-  ...['Sweep', 'Glide', 'Streak'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
+  ...['Wipe', 'Slide', 'Swipe'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
   'Spin Clockwise', 'Spin Counterclockwise', 'Zoom Through', 'Zoom Back', 'Whirl Twist'
 ];
 const cameraPresets = ['Vertical Blur', 'Shaky Inhale', 'Slow-Motion Blur'];

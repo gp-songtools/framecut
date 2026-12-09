@@ -105,3 +105,23 @@ test('body effect adjustments follow a renamed body effect', () => {
   assert.equal(clip.effect, 'Shadow Clone');
   assert.deepEqual(clip.bodyEffectAdjustments, { 'Shadow Clone': { size: 120 } });
 });
+
+test('transitions keep the standard Wipe, Slide and Swipe names and the animations were renamed to avoid them', () => {
+  for (const name of ['Wipe Left', 'Slide Up', 'Swipe Right']) assert.ok(catalog.slots.transition.includes(name));
+  for (const name of ['Sweep Left', 'Glide Up', 'Streak Right']) assert.ok(!catalog.slots.transition.includes(name));
+  assert.ok(catalog.slots.entrance.includes('Slide In Left') && catalog.slots.exit.includes('Wipe Out Left'));
+  // Projects saved after the temporary Sweep/Glide/Streak rename and before it both end on the standard names.
+  assert.equal(migrate({ id: 'a', track: 'visual', transition: { to: 'b', type: 'Sweep Left', duration: 1 } }).clip.transition.type, 'Wipe Left');
+  assert.equal(migrate({ id: 'a', track: 'visual', transition: { to: 'b', type: 'Wipe Left', duration: 1 } }).changed, false);
+  // 'Wipe Left' differs by slot: the old exit animation moves to Wipe Out Left.
+  const exit = migrate({ id: 'a', track: 'visual', entrance: 'Slide Left', exit: 'Wipe Left', presetOptions: { exit: { 'Wipe Left': { pace: 5 } } } });
+  assert.deepEqual([exit.clip.entrance, exit.clip.exit], ['Slide In Left', 'Wipe Out Left']);
+  assert.deepEqual(exit.clip.presetOptions.exit, { 'Wipe Out Left': { pace: 5 } });
+  assert.equal(migrate(exit.clip).changed, false);
+});
+
+test('Oblique Blur becomes Motion Blur at 45 degrees', () => {
+  const { clip } = migrate({ id: 'a', track: 'visual', effect: 'Oblique Blur' });
+  assert.equal(clip.effect, 'Motion Blur');
+  assert.deepEqual(clip.presetOptions.effect, { 'Motion Blur': { angle: 45 } });
+});

@@ -322,7 +322,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   };
   target.save();
   if (moodyBodyEffects.includes(effect)) {
-    drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject);
+    drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
@@ -554,7 +554,9 @@ function applySlideAnimation(target, { type, edge, progress, alpha, options }) {
     target.translate(-width / 2, -height / 2);
     return;
   }
-  const [family, direction] = type.split(' ');
+  const words = type.split(' ');
+  const direction = words[words.length - 1];
+  const family = words[0];
   const [x, y] = motionDirections[direction];
   if (family === 'Wipe' || (leaving && family === 'Swipe')) {
     const slope = family === 'Swipe' ? Math.sin(Math.PI * alpha) * .16 : 0;
@@ -1943,7 +1945,7 @@ function drawProjectedStrips(target, image, project, vertical = false) {
   }
 }
 
-function drawPerspectiveEntrance(target, image, { type, alpha }) {
+function drawPerspectiveEntrance(target, image, { type, alpha, progress }) {
   const { width: w, height: h } = image;
   const remaining = 1 - alpha;
   const cx = w / 2;
@@ -1975,6 +1977,17 @@ function drawPerspectiveEntrance(target, image, { type, alpha }) {
     target.globalAlpha = 1;
     target.filter = 'brightness(' + (1 - .2 * s) + ')';
     drawProjectedStrips(target, image, u => project(w * (u - .5), cx));
+  } else if (type === 'Slant In') {
+    // Slides in from the lower left along a 20 degree path, overshoots the final spot and settles flat.
+    const p = progress;
+    const ease = 1 + 2.9 * (p - 1) ** 3 + 1.9 * (p - 1) ** 2;
+    const left = 1 - ease;
+    const angle = 20 * Math.PI / 180;
+    const reach = w * .6;
+    target.translate(cx - Math.cos(angle) * reach * left, cy + Math.sin(angle) * reach * left);
+    target.transform(1 - .16 * left, -.12 * left, -.36 * left, 1 - .08 * left, 0, 0);
+    target.translate(-cx, -cy);
+    target.drawImage(image, 0, 0);
   } else {
     target.translate(cx - (type === 'Roll In' ? w * .72 * remaining : w * .14 * remaining), cy);
     if (type === 'Roll In') {
@@ -2341,14 +2354,14 @@ function drawMotionTransition(type, progress, context, layer) {
     const travelY = Math.round(y * h * p);
     const incomingX = travelX - x * w;
     const incomingY = travelY - y * h;
-    if (family === 'Sweep') {
+    if (family === 'Wipe') {
       const width = x ? Math.abs(travelX) : w;
       const height = y ? Math.abs(travelY) : h;
       context.beginPath();
       context.rect(x < 0 ? w - width : 0, y < 0 ? h - height : 0, width, height);
       context.clip();
       context.drawImage(layer, 0, 0);
-    } else if (family === 'Glide') {
+    } else if (family === 'Slide') {
       context.drawImage(context.canvas, travelX, travelY);
       context.drawImage(layer, incomingX, incomingY);
     } else {

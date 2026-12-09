@@ -315,9 +315,10 @@ function applyKineticText(layer, { type, progress, leaving, options }, size, piv
     sy = 1 - .33 * jiggle;
     angle = Math.sin(t * Math.PI * 5) * remaining * .11;
   } else {
-    const snap = Math.cos(t * Math.PI * 4.5) * remaining ** 1.7;
-    sx = 1 + .75 * snap;
-    sy = Math.max(.28, 1 - .52 * snap);
+    // Elastic stretch to about 2x wide and squashed, then three decaying wobbles that swing past 1.0 each way.
+    const snap = Math.cos(t * Math.PI * 6) * Math.exp(-3 * t) * (1 - t ** 3);
+    sx = Math.max(.25, 1 + snap);
+    sy = Math.max(.3, 1 - .5 * snap);
   }
   layer.globalAlpha *= clamp(t * (type === 'Stamp' || type === 'Smash' ? 6 : 4), 0, 1);
   const motion = presetRatio(options, 'movement');
