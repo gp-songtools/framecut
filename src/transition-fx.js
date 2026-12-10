@@ -239,17 +239,17 @@ function fxZoomThrough(p, context, A, B, w, h) {
   const qb = clamp((p - .5) / .5, 0, 1);
   const m = fxSmooth((p - .4) / .17);
   fxBackdrop(context, w, h);
-  if (m < 1) fxZoomLayer(context, A, w, h, Math.exp(Math.log(3.2) * qa ** 1.7), .55 * qa ** 2, 1);
+  if (m < 1) fxZoomLayer(context, A, w, h, Math.exp(Math.log(3.2) * qa ** 2), .55 * qa ** 2.5, 1);
   if (m > 0) fxZoomLayer(context, B, w, h, 1 + .6 * (1 - qb) ** 2.2, .45 * (1 - qb) ** 2, m);
   fxFlash(context, w, h, .55 * fxSmooth(1 - Math.abs(p - .49) / .1));
 }
 
 function fxZoomBack(p, context, A, B, w, h) {
-  const shrink = fxSmooth(p / .8);
-  const fade = 1 - fxSmooth((p - .1) / .55);
+  const shrink = fxSmooth(p / .75);
+  const fade = 1 - fxSmooth((p - .06) / .5);
   fxBackdrop(context, w, h);
   fxZoomLayer(context, B, w, h, 1 + 1.1 * (1 - fxSmooth(p)) ** 1.6, .4 * (1 - p) ** 2, 1);
-  fxZoomLayer(context, A, w, h, 1 - .6 * shrink, .75 * Math.sin(Math.PI * clamp(p / .8, 0, 1)) ** 1.2, fade);
+  fxZoomLayer(context, A, w, h, 1 - .6 * shrink, .75 * Math.sin(Math.PI * clamp(p / .8, 0, 1)) ** 2, fade);
 }
 
 function fxSpeedRamp(p, context, A, B, w, h) {
@@ -268,7 +268,7 @@ function fxSpeedRamp(p, context, A, B, w, h) {
     context.translate(w / 2, h / 2);
     context.lineCap = 'round';
     context.strokeStyle = '#fff';
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 34; i++) {
       const angle = fxHash(i, frame) * Math.PI * 2;
       const inner = diagonal * (.18 + .5 * fxHash(i, frame + 9));
       const outer = inner + diagonal * (.25 + .35 * fxHash(i, frame + 17));
@@ -315,9 +315,9 @@ function fxShakyInhale(p, context, A, B, w, h) {
   const zoom = p < .5 ? up ** 2 : (1 - down) ** 3;
   const shake = p < .5 ? up ** 1.6 : (1 - down) ** 2;
   const source = fxMixed(A, B, fxSmooth((p - .45) / .1), w, h);
-  const x = w * .04 * shake * (Math.sin(p * 97) + .6 * Math.sin(p * 151 + 1));
-  const y = h * .04 * shake * (Math.cos(p * 113) + .5 * Math.sin(p * 173));
-  const rotation = .03 * shake * Math.sin(p * 131);
+  const x = w * .07 * shake * (Math.sin(p * 97) + .6 * Math.sin(p * 151 + 1));
+  const y = h * .07 * shake * (Math.cos(p * 113) + .5 * Math.sin(p * 173));
+  const rotation = .05 * shake * Math.sin(p * 131);
   const angle = p * 61;
   const length = .045 * w * shake;
   fxBackdrop(context, w, h);
@@ -344,7 +344,7 @@ function fxSlowMotionBlur(p, context, A, B, w, h) {
 
 function fxRgbSplit(p, context, A, B, w, h) {
   const source = fxMixed(A, B, fxSmooth((p - .43) / .14), w, h);
-  const shift = w * .095 * Math.sin(Math.PI * p) ** 2.2;
+  const shift = w * .095 * Math.sin(Math.PI * p) ** 3.2;
   fxBackdrop(context, w, h);
   if (shift < .6) {
     context.drawImage(source, 0, 0);
@@ -449,9 +449,11 @@ function fxLuma(p, context, incomingContext, w, h) {
     seen += histogram[i];
   }
   const soft = .22;
+  // Everything is revealed by 90% of the way through, starting gently.
+  const reveal = Math.min(1, p / .9) ** 1.3;
   for (let i = 0; i < count; i++) {
     const rank = cumulative[Math.min(bins - 1, Math.floor(values[i] * bins))];
-    data[i * 4 + 3] = 255 * (1 - clamp((p * (1 + soft) - (1 - rank)) / soft, 0, 1));
+    data[i * 4 + 3] = 255 * (1 - clamp((reveal * (1 + soft) - (1 - rank)) / soft, 0, 1));
   }
   lumaContext.putImageData(mask, 0, 0);
   // Incoming frame minus the not-yet-revealed part (destination-out is fast; destination-in / source-in on a full-size
