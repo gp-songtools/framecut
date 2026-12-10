@@ -9,7 +9,7 @@ const vm = require('node:vm');
 // Load the real preset lists. Anything that touches the DOM at load time gets a stub that accepts every call.
 const stub = new Proxy(function () {}, { get: (_, key) => key === Symbol.toPrimitive ? () => 0 : stub, apply: () => stub, construct: () => stub });
 const context = vm.createContext({ document: stub, window: stub, navigator: stub, CSS: stub, console });
-for (const name of ['text-animations.js', 'text-atmosphere.js', 'effects.js', 'preset-lists.js', 'preset-names.js', 'preset-controls.js']) {
+for (const name of ['text-animations.js', 'text-atmosphere.js', 'effects.js', 'preset-lists.js', 'preset-names.js', 'preset-controls.js', 'stickers.js', 'overlay-particles.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8'), context, { filename: name });
 }
 const get = expression => JSON.parse(JSON.stringify(vm.runInContext(expression, context)));
@@ -135,4 +135,23 @@ test('outline and trail look-alikes map to one effect with a Style', () => {
   style('Ghost Trail', 'Body Trail', { style: 'Ghost' });
   style('Step Print', 'Body Trail', { style: 'Step' });
   style('Rainbow Trail', 'Body Trail', { style: 'Rainbow' });
+});
+
+test('sticker and animated overlay names are unique and do not clash with any other preset', () => {
+  const names = get('[...stickerNames, ...overlayAnimationPresets]');
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.length >= 29);
+  const others = new Set([].concat(...Object.values(catalog.families)));
+  assert.deepEqual(names.filter(name => others.has(name)), []);
+  for (const old of ['Star', 'Heart', 'Fire', 'Thumbs Up', 'Speech Bubble', 'Rainbow']) assert.ok(names.includes(old));
+  assert.deepEqual(get('stickerNames.filter(name => !stickerGroups.includes(stickerArt[name].group))'), []);
+});
+
+test('sticker motion is periodic, loops, and old stickers stay static', () => {
+  const still = get("stickerMotion({ preset: 'Star', overlayMotion: '', start: 0 }, 1.234)");
+  assert.deepEqual(still, { bob: 0, angle: 0, scale: 1, pop: 1, alpha: 1 });
+  const a = get("stickerMotion({ preset: 'Heart', overlayMotion: 'Default', start: 0 }, 3.2)");
+  const b = get("stickerMotion({ preset: 'Heart', overlayMotion: 'Default', start: 0 }, 4.8)");
+  assert.deepEqual(a, b);
+  assert.equal(get("stickerMotion({ preset: 'Star', overlayMotion: 'Pop in', start: 0 }, 0).pop"), 0);
 });

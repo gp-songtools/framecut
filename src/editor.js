@@ -33,7 +33,7 @@ const initial = [
   ...lyricLines.map(([at, end, text], index) => ({
     id: 'lyric-' + index, track: 'title', text, at, start: 0, end: end - at, size: 44, textIn: 'Slide Text Up', textOut: 'Slide Text Up' })),
   { id: 'demo-sparkles', track: 'overlay', preset: 'Sparkles', at: 4, start: 0, end: 4,
-    overlayX: 88, overlayY: 20, overlaySize: 30, overlayRotation: 0, overlayOpacity: 100, overlayMotion: '' },
+    overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100, overlayMotion: '' },
   { id: 'demo-glow', track: 'effect', effect: 'Light Leaks', at: 26, start: 0, end: 6 }
 ];
 let clips = structuredClone(initial);

@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent
 source = root / "src"
 image = b64encode((source / "demo.jpg").read_bytes()).decode("ascii")
 script = "\n".join((source / name).read_text(encoding="utf-8") for name in (
-    "text-animations.js", "text-atmosphere.js", "animation-panel.js", "overlays.js", "subject-tracking.js",
+    "text-animations.js", "text-atmosphere.js", "animation-panel.js", "stickers.js", "overlay-particles.js", "overlays.js", "subject-tracking.js",
     "body-detail-tracking.js", "body-compositing.js", "effects.js", "body-looks.js", "body-warp.js", "body-energy.js", "particle-effects.js", "film-lens.js", "video-looks.js", "transition-fx.js", "preset-lists.js", "preset-names.js", "preset-controls.js", "timeline-range.js",
     "timeline-tracks.js", "panel-resize.js", "timeline-edit.js", "shortcuts.js", "roll-edit.js", "track-mixer.js", "audio-waveforms.js", "extracted-audio.js", "audio-fades.js", "audio-visualizers.js", "project-files.js", "autosave.js", "media-tabs.js",
     "songspec.js", "songdrive.js", "song-spec.js", "framecut-drive.js", "place-clips.js", "timeline-selection.js", "lyrics-timing.js", "lyric-transcription.js", "lyrics.js", "clip-animations.js", "editor.js"))

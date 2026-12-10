@@ -1,10 +1,6 @@
 'use strict';
 
-const stickerPresets = {
-  Star: '⭐', Heart: '❤️', Fire: '🔥', 'Thumbs Up': '👍', 'Speech Bubble': '💬', Rainbow: '🌈'
-};
-const overlayAnimationPresets = ['Sparkles', 'Confetti', 'Floating Hearts'];
-const overlayMotions = ['Float', 'Pulse', 'Spin'];
+const overlayMotions = [['Bob', 'Float'], ['Pulse', 'Pulse'], ['Wiggle', 'Wiggle'], ['Spin', 'Spin'], ['Pop in', 'Pop in']];
 const overlayDragType = 'application/x-framecut-overlay';
 const overlayFields = [
   ['Horizontal position (%)', 'overlayX', 0, 100], ['Vertical position (%)', 'overlayY', 0, 100],
@@ -72,57 +68,21 @@ function writeOverlayTransform(clip, at, transform, keyframed) {
   ].sort((a, b) => a.at - b.at);
 }
 
-function drawOverlayParticles(target, preset, elapsed, options) {
-  const confetti = preset === 'Confetti';
-  const count = Math.round(18 * presetRatio(options, 'density'));
-  const size = presetRatio(options, 'particle');
-  elapsed *= presetRatio(options, 'speed');
-  for (let index = 0; index < count; index++) {
-    const phase = (elapsed * (confetti ? .72 : .48) + index * .618) % 1;
-    const x = Math.sin(index * 26.37) * .43 + Math.sin(phase * 5 + index) * .055;
-    const y = confetti ? phase - .5 : .5 - phase;
-    const envelope = Math.sin(Math.PI * phase);
-    target.save();
-    target.translate(x, y);
-    target.scale(size, size);
-    target.globalAlpha *= envelope;
-    if (confetti) {
-      target.rotate(index + phase * Math.PI * 2);
-      target.fillStyle = ['#ffd05a', '#72e3dd', '#ff77a8', '#9f95ff'][index % 4];
-      target.fillRect(-.024, -.046, .048, .092);
-    } else if (preset === 'Floating Hearts') {
-      target.font = '.16px "Segoe UI Emoji", sans-serif';
-      target.fillText('💗', 0, 0);
-    } else {
-      const radius = (.036 + (index % 4) * .016) * envelope;
-      target.fillStyle = index % 2 ? '#fff4ae' : '#fff';
-      target.beginPath();
-      for (let tip = 0; tip < 8; tip++) {
-        const angle = tip * Math.PI / 4;
-        const reach = radius * (tip % 2 ? .28 : 1);
-        target.lineTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
-      }
-      target.closePath();
-      target.fill();
-    }
-    target.restore();
-  }
-}
-
 function overlayPose(clip, elapsed, { width, height }) {
   const transform = overlayTransformAt(clip, elapsed);
   const title = clip.track === 'title';
   const scale = transform.overlaySize / 100 * (clip.track === 'overlay' || !clip.track ? Math.min(width, height) : 1);
   const motionSize = title ? scale * clip.size * 2 : clip.track === 'visual' ? scale * Math.min(width, height) : scale;
-  const wave = Math.sin(elapsed * Math.PI * 2 / 1.6);
-  const offsetY = clip.overlayMotion === 'Float' ? wave * motionSize * .14 : 0;
+  const motion = stickerMotion(clip, elapsed);
+  const offsetY = motion.bob * motionSize * .14;
   return {
     x: width * transform.overlayX / 100,
     y: height * transform.overlayY / 100 + offsetY,
     offsetY,
-    angle: (transform.overlayRotation + (clip.overlayMotion === 'Spin' ? elapsed * 135 : 0)) * Math.PI / 180,
-    opacity: transform.overlayOpacity / 100,
-    scale: scale * (clip.overlayMotion === 'Pulse' ? 1 + wave * .13 : 1)
+    angle: (transform.overlayRotation + motion.angle) * Math.PI / 180,
+    opacity: transform.overlayOpacity / 100 * motion.alpha,
+    scale: scale * motion.scale,
+    pop: motion.pop
   };
 }
 
@@ -156,31 +116,35 @@ function overlayDimensions(image) {
 
 function drawOverlay(target, clip, elapsed) {
   const image = assets.get(clip.asset)?.media;
-  const sticker = stickerPresets[clip.preset];
-  const { x, y, angle, scale, opacity } = overlayPose(clip, elapsed, target.canvas);
+  const { x, y, angle, scale, opacity, pop } = overlayPose(clip, elapsed, target.canvas);
+  if (pop <= 0) return;
   target.save();
   target.globalAlpha *= opacity;
   target.translate(x, y);
   target.rotate(angle);
-  target.scale(scale, scale);
+  target.scale(scale * pop, scale * pop);
   target.textAlign = 'center';
   target.textBaseline = 'middle';
   if (image?.naturalWidth) {
     const [w, h] = overlayDimensions(image);
     target.drawImage(image, -w / 2, -h / 2, w, h);
-  } else if (sticker) {
-    target.font = '.85px "Segoe UI Emoji", sans-serif';
-    target.fillText(sticker, 0, 0);
+  } else if (Object.hasOwn(stickerArt, clip.preset)) {
+    drawSticker(target, clip.preset, elapsed - (clip.start ?? 0), clip);
   } else if (overlayAnimationPresets.includes(clip.preset)) {
-    drawOverlayParticles(target, clip.preset, elapsed, presetOptions(clip, 'overlay', clip.preset));
+    // The particle area is the frame in box units: Size 100% covers the whole frame, smaller sizes shrink the field.
+    const unit = Math.min(target.canvas.width, target.canvas.height);
+    drawOverlayParticles(target, clip.preset, elapsed - (clip.start ?? 0), presetOptions(clip, 'overlay', clip.preset),
+      { width: target.canvas.width / unit, height: target.canvas.height / unit }, (clip.end ?? 3) - (clip.start ?? 0));
   }
   target.restore();
 }
 
 function overlayDefaults(preset) {
+  const animated = overlayAnimationPresets.includes(preset);
   return {
-    overlayX: 50, overlayY: 50, overlaySize: overlayAnimationPresets.includes(preset) ? 82 : 32,
-    overlayRotation: 0, overlayOpacity: 100, overlayMotion: ''
+    overlayX: 50, overlayY: 50, overlaySize: animated ? 100 : 36,
+    overlayRotation: 0, overlayOpacity: 100, overlayMotion: Object.hasOwn(stickerArt, preset) ? 'Default' : '',
+    ...(stickerArt[preset]?.text ? { stickerText: 'Hi!', stickerColor: '#ffffff', stickerTextColor: '#1a1030' } : {})
   };
 }
 
@@ -243,7 +207,8 @@ function overlayInspector(clip, section, sliderField) {
   row.textContent = 'Motion';
   const choice = document.createElement('select');
   choice.add(new Option('None', ''));
-  for (const motion of overlayMotions) choice.add(new Option(motion));
+  if (Object.hasOwn(stickerArt, clip.preset)) choice.add(new Option('Sticker default', 'Default'));
+  for (const [label, value] of overlayMotions) choice.add(new Option(label, value));
   choice.value = clip.overlayMotion ?? '';
   choice.onchange = () => {
     remember();
@@ -252,6 +217,10 @@ function overlayInspector(clip, section, sliderField) {
   };
   row.append(choice);
   section.append(row);
+  if (clip.overlayMotion) {
+    sliderField('Motion speed (%)', clip.overlayMotionSpeed ?? 100, 25, 300, value => { clip.overlayMotionSpeed = value; }, '1');
+  }
+  if (stickerArt[clip.preset]?.text) stickerTextFields(clip, section);
   if (clip.track === 'overlay' && overlayAnimationPresets.includes(clip.preset)) {
     const group = document.createElement('section');
     const title = document.createElement('h3');
@@ -263,6 +232,73 @@ function overlayInspector(clip, section, sliderField) {
     });
     section.append(group);
   }
+}
+
+function stickerTextFields(clip, section) {
+  const group = document.createElement('section');
+  const title = document.createElement('h3');
+  title.className = 'section';
+  title.textContent = 'Speech bubble';
+  group.append(title);
+  const field = (label, input) => {
+    const row = document.createElement('label');
+    row.className = 'field visual-choice';
+    row.textContent = label;
+    row.append(input);
+    group.append(row);
+    return input;
+  };
+  let before;
+  const text = document.createElement('textarea');
+  text.rows = 2;
+  text.value = clip.stickerText ?? '';
+  text.maxLength = 120;
+  text.oninput = () => {
+    before ??= snapshot();
+    clip.stickerText = text.value;
+    draw(Boolean(playback));
+  };
+  text.onchange = text.onblur = () => {
+    if (!before) return;
+    remember(before);
+    before = null;
+    updateHistoryButtons();
+  };
+  field('Text', text);
+  const font = document.createElement('select');
+  for (const name of Object.keys(titleFonts)) {
+    const option = new Option(name, name);
+    option.style.fontFamily = titleFonts[name];
+    font.add(option);
+  }
+  font.value = clip.stickerFont ?? 'System';
+  font.onchange = () => {
+    remember();
+    clip.stickerFont = font.value;
+    const load = bundledTitleFonts.includes(font.value)
+      ? document.fonts.load('800 40px ' + titleFonts[font.value], clip.stickerText ?? '') : Promise.resolve();
+    load.then(() => { bubbleFitCache.clear(); draw(Boolean(playback)); });
+    refresh();
+  };
+  field('Font', font);
+  for (const [label, key, fallback] of [['Bubble colour', 'stickerColor', '#ffffff'], ['Text colour', 'stickerTextColor', '#1a1030']]) {
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.value = clip[key] ?? fallback;
+    let started;
+    color.oninput = () => {
+      started ??= snapshot();
+      clip[key] = color.value;
+      draw(Boolean(playback));
+    };
+    color.onchange = () => {
+      if (started) remember(started);
+      started = null;
+      updateHistoryButtons();
+    };
+    field(label, color);
+  }
+  section.append(group);
 }
 
 function removeOverlayKey(clip, key) {
@@ -751,25 +787,41 @@ function restoreOverlayDrag({ clip, originalFields, originalKeys, visualizer, or
 }
 
 function renderOverlayPresets() {
-  for (const [container, presets] of [['stickers', Object.keys(stickerPresets)], ['overlayAnimations', overlayAnimationPresets]]) {
+  const groups = [
+    ...stickerGroups.map(name => [name, 'sticker', stickerNames.filter(preset => stickerArt[preset].group === name)]),
+    ['Animated overlays', 'overlay', overlayAnimationPresets]
+  ];
+  for (const [heading, kind, presets] of groups) {
+    const details = document.createElement('details');
+    details.className = 'motion-presets';
+    details.open = true;
+    const summary = document.createElement('summary');
+    summary.textContent = kind === 'sticker' ? heading + ' stickers' : heading;
+    const container = document.createElement('div');
+    container.className = 'transition-presets';
+    container.setAttribute('role', 'group');
+    container.setAttribute('aria-label', summary.textContent);
+    details.append(summary, container);
+    $('stickers').append(details);
     for (const preset of presets) {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'preset-tile';
       tile.draggable = true;
       tile.dataset.overlayPreset = preset;
+      tile.setAttribute('aria-label', preset + (kind === 'sticker' ? ' sticker' : ' overlay') + ', add at the playhead');
       const preview = document.createElement('canvas');
-      preview.width = 120;
-      preview.height = 68;
+      preview.width = 160;
+      preview.height = 90;
       preview.setAttribute('aria-hidden', 'true');
       const output = preview.getContext('2d');
-      const clip = { preset, ...overlayDefaults(preset), overlaySize: 90 };
+      const clip = { preset, ...overlayDefaults(preset), overlaySize: kind === 'sticker' ? 78 : 100, start: 0, end: 3 };
       const paint = elapsed => {
         output.clearRect(0, 0, preview.width, preview.height);
         drawOverlay(output, clip, elapsed);
       };
-      paint(.65);
-      if (overlayAnimationPresets.includes(preset)) {
+      paint(.9);
+      {
         let frame = 0;
         const start = () => {
           if (frame || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -783,7 +835,7 @@ function renderOverlayPresets() {
         const stop = () => {
           cancelAnimationFrame(frame);
           frame = 0;
-          paint(.65);
+          paint(.9);
         };
         tile.onpointerenter = tile.onfocus = start;
         tile.onpointerleave = tile.onblur = stop;
@@ -796,7 +848,7 @@ function renderOverlayPresets() {
       const label = document.createElement('span');
       label.textContent = preset;
       tile.append(preview, label);
-      $(container).append(tile);
+      container.append(tile);
     }
   }
   const lane = document.querySelector('[data-track=overlay]');
@@ -812,7 +864,7 @@ function renderOverlayPresets() {
   lane.ondrop = event => {
     const preset = event.dataTransfer.getData(overlayDragType);
     lane.classList.remove('drop');
-    if (!Object.hasOwn(stickerPresets, preset) && !overlayAnimationPresets.includes(preset)) return;
+    if (!Object.hasOwn(stickerArt, preset) && !overlayAnimationPresets.includes(preset)) return;
     event.preventDefault();
     const at = Math.max(0, (event.clientX - lane.getBoundingClientRect().left) / zoom());
     addOverlay({ preset, at });
