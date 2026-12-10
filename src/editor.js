@@ -3422,7 +3422,22 @@ function renderTimeline() {
       }
     };
     const lane = document.querySelector('[data-track="' + timelineTrack(clip) + '"]');
+    if (clip.track === 'effect') button.style.top = effectRows.get(clip.id) * 53 + 6 + 'px';
     lane.append(button);
+    if (picked.has(clip.id)) {
+      // Selected clips get trim handles on the lane itself, above the roll grip, cut marker and animation spans.
+      for (const edge of ['start', 'end']) {
+        const trim = document.createElement('i');
+        trim.className = 'sel-handle ' + edge;
+        trim.dataset.edge = edge;
+        trim.title = 'Drag to trim the ' + (edge === 'start' ? 'start' : 'end');
+        trim.style.top = button.offsetTop + 'px';
+        trim.style.height = button.offsetHeight + 'px';
+        trim.style.left = (edge === 'start' ? clip.at * scale : (clip.at + length(clip)) * scale - 14) + 'px';
+        trim.onpointerdown = event => dragClip(event, clip);
+        lane.append(trim);
+      }
+    }
     if (canFadeAudio(clip)) lane.append(audioFadeHandles(clip, scale));
     if (clip.track === 'effect') {
       const row = effectRows.get(clip.id);
@@ -3463,6 +3478,7 @@ function renderTimeline() {
     marker.className = 'cut-marker';
     marker.classList.toggle('has-transition', Boolean(setting));
     marker.dataset.cut = clip.id;
+    if (picked.has(clip.id) && picked.has(next.id)) marker.classList.add('sel-ab');
     marker.setAttribute('aria-haspopup', 'dialog');
     marker.setAttribute('aria-controls', 'cutMenu');
     marker.style.left = next.at * scale + 'px';
@@ -4217,7 +4233,7 @@ $('ratio').onchange = () => {
 };
 $('lanes').onclick = event => {
   if (event.target.closest('.lane, #ruler') &&
-      !event.target.closest('.clip, .transition-span, .intensity-diamond, .volume-diamond, .overlay-key-diamond, .clip-animation-spans, .clip-animation-badge, .audio-fade-handle')) {
+      !event.target.closest('.clip, .sel-handle, .transition-span, .intensity-diamond, .volume-diamond, .overlay-key-diamond, .clip-animation-spans, .clip-animation-badge, .audio-fade-handle')) {
     seek((event.clientX - $('lanes').getBoundingClientRect().left) / zoom());
   }
 };

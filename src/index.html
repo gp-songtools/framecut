@@ -369,10 +369,21 @@ body.panel-resizing{user-select:none;-webkit-user-select:none;cursor:row-resize}
 @media(hover:none){.roll-handle{opacity:.85}}
 .roll-tip{position:fixed;z-index:60;width:max-content;max-width:calc(100vw - 8px);padding:4px 8px;border-radius:var(--r-sm);background:var(--raised);color:var(--ink);border:1px solid var(--accent);font-size:var(--fs-sm);white-space:normal;pointer-events:none}
 .roll-tip[hidden]{display:none}
-.handle{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
+.handle{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none}
 .handle:hover{background:color-mix(in srgb,var(--accent) 45%,transparent)}
 .handle.start{left:0}
 .handle.end{right:0}
+.clip.selected>.handle{display:none}
+.clip.selected:not(.audio-clip)>span{margin-left:12px}
+.clip.selected.audio-clip>span{left:18px}
+.sel-handle{position:absolute;z-index:5;width:14px;box-sizing:border-box;padding:0;background:var(--raised);border:2px solid var(--accent);cursor:ew-resize;touch-action:none}
+.sel-handle.start{border-right-width:1px;border-radius:var(--r-sm) 0 0 var(--r-sm)}
+.sel-handle.end{border-left-width:1px;border-radius:0 var(--r-sm) var(--r-sm) 0}
+.sel-handle::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:min(18px,60%);transform:translate(-50%,-50%);border-inline:1px solid var(--ink);opacity:.8;pointer-events:none}
+.sel-handle:hover{background:var(--accent)}
+.sel-handle:hover::after{border-color:var(--on-accent)}
+.roll-handle.sel-ab,.cut-marker.sel-ab{z-index:6}
+.audio-fade-handle{z-index:6}
 .playhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none;z-index:9}
 .playhead::before{content:"";position:absolute;left:-5px;top:var(--ruler-y,0px);width:12px;height:12px;background:var(--accent);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
 .snap-guide{position:absolute;top:0;bottom:0;width:2px;background:var(--guide);pointer-events:none;z-index:5}
@@ -608,7 +619,7 @@ footer.foot{order:5}
 input[type=number],input[type=text],input[type=password],textarea,select{font-size:16px}
 .track-mixer .slider-number{font-size:var(--fs-xs)}
 button{min-height:36px}
-.clip,.handle,.roll-handle,.cut-marker,.audio-fade-handle,.transition-resize,.clip-animation-resize,.clip-animation-label,.clip-animation-badge,.curve-handle,.track-mute,.preset-tile,.asset,.overlay-key-diamond,.intensity-diamond,.volume-diamond,.transport button,#bodySubjectTargets button,.intensity-keyframes li button{min-height:0}
+.clip,.handle,.sel-handle,.roll-handle,.cut-marker,.audio-fade-handle,.transition-resize,.clip-animation-resize,.clip-animation-label,.clip-animation-badge,.curve-handle,.track-mute,.preset-tile,.asset,.overlay-key-diamond,.intensity-diamond,.volume-diamond,.transport button,#bodySubjectTargets button,.intensity-keyframes li button{min-height:0}
 .transport .row button{min-height:44px}
 .transport .play{min-height:48px}
 .hints{display:none}

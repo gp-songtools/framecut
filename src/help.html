@@ -109,7 +109,7 @@ footer a{min-height:32px;display:inline-flex;align-items:center}
 <ol>
 <li><b>Import media.</b> On the Media tab press <span class="btn">Import media</span> and choose video, image or audio files. They are added to the timeline for you: video and images go end to end on the Video track, audio goes on the Audio track. Pressing an item in the Media list adds it again. The trash button on an item removes it from Media.</li>
 <li><b>Play.</b> Press the play button or <kbd>Space</kbd>. Go to start and Go to end are on either side of it. Click the ruler or drag the playhead to move through the project.</li>
-<li><b>Trim and split.</b> Drag the left or right edge of a clip to trim it. Put the playhead where you want a cut and press <span class="btn">Split</span> (or <kbd>S</kbd>). Select a clip and press <span class="btn">Delete</span> to remove it.</li>
+<li><b>Trim and split.</b> Click a clip to select it: a bracket handle appears on its left and right ends. Drag a handle to trim that end; this works even where the clip touches its neighbour. (Unselected clips show a thinner handle when you hover over their edge.) To move the join between two touching clips instead, use the &#8660; grip described under Rolling edit. Put the playhead where you want a cut and press <span class="btn">Split</span> (or <kbd>S</kbd>). Select a clip and press <span class="btn">Delete</span> to remove it.</li>
 <li><b>Add text.</b> Press <span class="btn">Text</span> in the timeline toolbar. A text clip appears on the Text lane at the playhead. Type in the <b>Text</b> box in the Inspector and choose its Font, Font size and Text color.</li>
 <li><b>Add a transition.</b> Open the <b>Transitions</b> tab and drag a preset onto the cut between two video clips (see <a href="#effects">Effects, animations and transitions</a>).</li>
 <li><b>Add an effect or animation.</b> The <b>Effects</b> and <b>Animations</b> tabs work by click or by drag.</li>
@@ -181,7 +181,17 @@ Transitions can only go between clips on the main track. Effects and animations 
 </figure>
 
 <h3>Rolling edit</h3>
-<p>Where two clips on the same lane touch, a small <b>&#8660;</b> grip appears at the top of the join when you hover or focus it. Drag it, or focus it and press <kbd>Left</kbd> or <kbd>Right</kbd>, to move the cut: the first clip gets longer while the second gets shorter by the same amount, and nothing else moves. <kbd>Shift</kbd> with the arrows moves one second instead of one frame. Each clip keeps at least one frame, and stops at the end of its media.</p>
+<p>Rolling moves a cut; trimming (select a clip, drag its end handle) changes one clip's length. Where two clips on the same lane touch, a small <b>&#8660;</b> grip appears at the top of the join when you hover or focus it. Drag it, or focus it and press <kbd>Left</kbd> or <kbd>Right</kbd>, to move the cut: the first clip gets longer while the second gets shorter by the same amount, and nothing else moves. <kbd>Shift</kbd> with the arrows moves one second instead of one frame. Each clip keeps at least one frame, and stops at the end of its media.</p>
+
+<figure>
+<img src="help/img/trim.webp" width="800" height="106" alt="A selected video clip at the join with the next clip: a bracket handle with a grip mark on the clip's right end, and the roll grip beside it.">
+<figcaption>
+<ol>
+<li>The trim handle on the end of the selected clip. Drag it to trim that end.</li>
+<li>The <b>&#8660;</b> grip: it moves the cut between the two clips. Grab it on the side of the unselected clip.</li>
+</ol>
+</figcaption>
+</figure>
 
 <h3>Range, loop and zoom</h3>
 <ul>

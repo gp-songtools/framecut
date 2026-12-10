@@ -161,6 +161,8 @@ function renderRollHandles() {
       button.className = 'roll-handle';
       button.dataset.roll = key;
       if (rollActiveKey === key) button.classList.add('rolling');
+      const picked = selectedSet();
+      if (picked.has(a.id) && picked.has(b.id)) button.classList.add('sel-ab');
       const node = row.querySelector('.clip[data-id="' + CSS.escape(b.id) + '"]');
       button.style.left = b.at * scale - 12 + 'px';
       button.style.top = (node ? node.offsetTop + 4 : 4) + 'px';
