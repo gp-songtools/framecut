@@ -341,7 +341,7 @@ function bodyCropLayer(surface, name, body, edge) {
   const b = bodyBoundsPx(body, edge);
   const pad = Math.max(b.w, b.h) * .04;
   const rect = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
-  const s = Math.min(1, 720 / Math.max(rect.w, rect.h));
+  const s = Math.min(1, 560 / Math.max(rect.w, rect.h));
   const cw = Math.max(2, Math.ceil(rect.w * s));
   const ch = Math.max(2, Math.ceil(rect.h * s));
   const ctx = surface(name, cw, ch);
@@ -378,6 +378,33 @@ function bodyCropLayer(surface, name, body, edge) {
     place(target) { target.drawImage(ctx.canvas, rect.x, rect.y, rect.w, rect.h); }
   };
   return layer;
+}
+
+// Like paintBehindBody, but composes on a half-size layer (trail copies are soft anyway) and upscales once.
+function paintBehindBodyHalf(target, subject, paint, matte, surface) {
+  const { width: w, height: h } = target.canvas;
+  const hw = Math.max(2, Math.round(w / 2));
+  const hh = Math.max(2, Math.round(h / 2));
+  const layer = surface('bodyBehindHalf', hw, hh);
+  layer.setTransform(.5, 0, 0, .5, 0, 0);
+  layer.globalCompositeOperation = 'source-over';
+  layer.globalAlpha = 1;
+  layer.clearRect(0, 0, w, h);
+  layer.save();
+  paint(layer);
+  layer.restore();
+  const body = subject.bodySource ?? subject;
+  if (matte) {
+    layer.globalCompositeOperation = 'destination-out';
+    drawBodyMaskImage(layer, body, matte);
+  }
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  layer.globalCompositeOperation = 'source-over';
+  target.save();
+  target.globalAlpha = 1;
+  target.imageSmoothingQuality = 'high';
+  target.drawImage(layer.canvas, 0, 0, w, h);
+  target.restore();
 }
 
 // ------------------------------------------------------------------ Outlines
@@ -718,7 +745,7 @@ function drawDarkWings(layer, anchors, elapsed, opacity, geometry) {
 
 function drawDarkAngel(target, body, surface, subject, anchors, edge, elapsed, opacity, geometry) {
   const { width: w, height: h } = target.canvas;
-  paintBehindBody(target, subject, layer => drawDarkWings(layer, anchors, elapsed, opacity, geometry), edge.canvas);
+  paintBehindBodyHalf(target, subject, layer => drawDarkWings(layer, anchors, elapsed, opacity, geometry), edge.canvas, surface);
   const L = bodyCropLayer(surface, 'lookPerson', body, edge);
   const layer = L.ctx;
   layer.save();
@@ -1066,7 +1093,7 @@ function drawMagicBrush(target, elapsed, strength, surface, subject) {
     return [rgb[i], rgb[i + 1], rgb[i + 2]];
   };
   const unit = Math.max(8, Math.min(bounds.w, bounds.h));
-  const spacing = unit / 22 * size;
+  const spacing = unit / 30 * size;
   const cols = Math.ceil(bounds.w / spacing);
   const rows = Math.ceil(bounds.h / spacing);
   const [u0, v0, u1, v1] = edge.box;
@@ -1110,8 +1137,7 @@ function drawMagicBrush(target, elapsed, strength, surface, subject) {
     const [r, g, b] = pixel(u, v);
     const grey = (r + g + b) / 3;
     const boost = 1.55;
-    const hueColor = palette(u * .8 + v * .4, elapsed * 24);
-    const base = [r, g, b].map(value => Math.max(0, Math.min(255, grey + (value - grey) * boost)));
+        const base = [r, g, b].map(value => Math.max(0, Math.min(255, grey + (value - grey) * boost)));
     const sway = Math.sin(elapsed * 1.3 + k * .7) * length * .1;
     const cos = Math.cos(angle + (body.pose?.angle ?? 0));
     const sin = Math.sin(angle + (body.pose?.angle ?? 0));
@@ -1127,25 +1153,16 @@ function drawMagicBrush(target, elapsed, strength, surface, subject) {
     };
     layer.globalAlpha = .8;
     layer.strokeStyle = 'rgb(' + base.map(Math.round).join() + ')';
+    layer.globalAlpha = .84;
     layer.lineWidth = width;
     path();
     layer.stroke();
-    // Tint towards the rainbow, then bristle streaks: one light, one dark.
-    layer.globalAlpha = .34;
-    layer.strokeStyle = hueColor;
-    path();
-    layer.stroke();
+    // One light bristle streak along the stroke.
     layer.globalAlpha = .4;
     layer.lineWidth = width * .22;
     layer.strokeStyle = 'rgba(255,255,255,.7)';
     layer.save();
     layer.translate(-sin * width * .22, cos * width * .22);
-    path();
-    layer.stroke();
-    layer.restore();
-    layer.strokeStyle = 'rgba(20,10,30,.55)';
-    layer.save();
-    layer.translate(sin * width * .25, -cos * width * .25);
     path();
     layer.stroke();
     layer.restore();

@@ -1413,7 +1413,7 @@ const trailPresets = {
 const trailStyles = {
   Ghost: { fractions: [1, .6, .3], colors: ['#e4f1ff'], tint: .55, alphas: [.2, .36, .55], spacing: .02 },
   Step: { fractions: [1, .66, .33], colors: [], tint: 0, alphas: [.3, .5, .72], spacing: .03 },
-  Rainbow: { fractions: [1, .72, .47, .22], colors: ['#8a4dff', '#2f9bff', '#3ff09f', '#ffc83d'], tint: .75, alphas: [.34, .46, .58, .72], spacing: .02 }
+  Rainbow: { fractions: [1, .72, .47, .22], colors: ['#8a4dff', '#2f9bff', '#3ff09f', '#ffc83d'], tint: .42, alphas: [.26, .34, .42, .5], spacing: .02 }
 };
 const isMotionTrail = effect => effect === 'Body Trail';
 function trailStyleOf(options) {
@@ -1446,7 +1446,7 @@ function drawBodyTrail(target, name, elapsed, strength, surface, subject, option
   const { width: w, height: h } = target.canvas;
   const body = subject.bodySource;
   if (!body || (body.media.readyState ?? 2) < 2 || body.pose?.opacity === 0) return;
-  const scale = Math.min(1, 720 / Math.max(w, h));
+  const scale = Math.min(1, 560 / Math.max(w, h));
   const current = surface('bodyTrailCurrent', Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
   const motion = isMotionTrail(name);
   const style = motion ? trailStyleOf(options) : null;
@@ -1456,7 +1456,7 @@ function drawBodyTrail(target, name, elapsed, strength, surface, subject, option
   const staticPair = !motion;
   if (staticPair || !body.visual) isolateTrailSubject(current, body, w, h);
   const colors = motion ? style.colors : preset.colors;
-  const tinted = colors.length ? surface('bodyTrailTint') : null;
+  const tinted = colors.length ? surface('bodyTrailTint', current.canvas.width, current.canvas.height) : null;
   // Copies sit behind the live person so they never muddy it; the oldest is the faintest.
   const paint = layer => {
     for (const [index, delay] of delays.entries()) {
@@ -1471,13 +1471,14 @@ function drawBodyTrail(target, name, elapsed, strength, surface, subject, option
       }
       let image = current.canvas;
       if (tinted) {
-        tinted.clearRect(0, 0, w, h);
+        const [tw, th] = [tinted.canvas.width, tinted.canvas.height];
+        tinted.clearRect(0, 0, tw, th);
         tinted.save();
-        tinted.drawImage(image, 0, 0, w, h);
+        tinted.drawImage(image, 0, 0, tw, th);
         tinted.globalCompositeOperation = 'source-atop';
         tinted.globalAlpha = staticPair ? .92 : style.tint;
         tinted.fillStyle = colors[index % colors.length];
-        tinted.fillRect(0, 0, w, h);
+        tinted.fillRect(0, 0, tw, th);
         tinted.restore();
         image = tinted.canvas;
       }
@@ -1497,7 +1498,7 @@ function drawBodyTrail(target, name, elapsed, strength, surface, subject, option
   };
   // The live matte when there is one; for footage the nearest cached frame's own cut-out serves as the matte.
   const matte = body.mask ? refinedBodyMask(body)?.canvas : bodyTrailFrame(body, 0)?.image;
-  paintBehindBody(target, subject, paint, matte);
+  paintBehindBodyHalf(target, subject, paint, matte, surface);
 }
 
 function bodyEffectAnchors(body, detailKind) {
