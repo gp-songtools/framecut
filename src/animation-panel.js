@@ -187,18 +187,18 @@ function categoryLabel(name) {
 
 function animationGroups(property, clip) {
   if (property === 'textLoop') return [
-    ['Waves & Floats', textLoopPresets], ['Jitters and Shakes', textJitterLoops], ['Spins and Swings', textSpinLoops],
-    ['Color and Highlight Loops', textColorLoops]
+    ['Waves and floats', textLoopPresets], ['Jitters and shakes', textJitterLoops], ['Spins and swings', textSpinLoops],
+    ['Color and highlight loops', textColorLoops]
   ];
   if (property === 'textIn' || property === 'textOut') {
     const wipe = property === 'textIn' ? 'Wipe In' : 'Wipe Out';
     return [
-      ['Typography & Character By Character', textTypingPresets],
-      ['Kinetic and Bouncy', textKineticPresets],
-      ['Slides and Reveals', [...textRevealPresets.slice(0, 4), wipe, ...textRevealPresets.slice(4)]],
-      ['Blurs and Glows', [...(property === 'textIn' ? ['Blur Text In', 'Glow In'] : ['Blur Text Out']), ...textGlowPresets]],
-      ['3D and Perspective', textPerspectivePresets],
-      ['Glitch & Distortion', [property === 'textIn' ? 'Glitch Text In' : 'Glitch Text Out', ...textGlitchPresets]]
+      ['Typography and character by character', textTypingPresets],
+      ['Kinetic and bouncy', textKineticPresets],
+      ['Slides and reveals', [...textRevealPresets.slice(0, 4), wipe, ...textRevealPresets.slice(4)]],
+      ['Blurs and glows', [...(property === 'textIn' ? ['Blur Text In', 'Glow In'] : ['Blur Text Out']), ...textGlowPresets]],
+      ['3D and perspective', textPerspectivePresets],
+      ['Glitch and distortion', [property === 'textIn' ? 'Glitch Text In' : 'Glitch Text Out', ...textGlitchPresets]]
     ];
   }
   if (property === 'combo') return Object.entries(comboGroups);
