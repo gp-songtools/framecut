@@ -764,7 +764,8 @@ function drawSticker(target, name, t, clip) {
   if (!art) return;
   target.save();
   target.scale(.01, .01);
-  art.draw(target, t, clip);
+  // Stickers without a Motion setting (every sticker from older projects) stay completely still.
+  art.draw(target, clip?.overlayMotion ? t : .4, clip);
   target.restore();
 }
 

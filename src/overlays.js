@@ -818,6 +818,10 @@ function renderOverlayPresets() {
       const clip = { preset, ...overlayDefaults(preset), overlaySize: kind === 'sticker' ? 78 : 100, start: 0, end: 3 };
       const paint = elapsed => {
         output.clearRect(0, 0, preview.width, preview.height);
+        if (kind === 'overlay') {
+          output.fillStyle = '#26324a';
+          output.fillRect(0, 0, preview.width, preview.height);
+        }
         drawOverlay(output, clip, elapsed);
       };
       paint(.9);
