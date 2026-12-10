@@ -161,9 +161,12 @@ function renderRollHandles() {
       button.className = 'roll-handle';
       button.dataset.roll = key;
       if (rollActiveKey === key) button.classList.add('rolling');
+      const picked = selectedSet();
+      if (picked.has(a.id) && picked.has(b.id)) button.classList.add('sel-ab');
       const node = row.querySelector('.clip[data-id="' + CSS.escape(b.id) + '"]');
       button.style.left = b.at * scale - 12 + 'px';
-      button.style.top = (node ? node.offsetTop + 4 : 4) + 'px';
+      // Grip sits in the band above the clip (video and audio lanes keep one), clear of the trim handles.
+      button.style.top = Math.max(1, (node ? node.offsetTop : 28) - 26) + 'px';
       const label = 'Roll edit between ' + clipLabelText(a) + ' and ' + clipLabelText(b);
       button.setAttribute('aria-label', label);
       button.title = label + '. Drag, or use the arrow keys (Shift for one second).';
