@@ -257,8 +257,8 @@ function fxSpeedRamp(p, context, A, B, w, h) {
   const qb = clamp((p - .5) / .5, 0, 1);
   const m = fxSmooth((p - .42) / .16);
   fxBackdrop(context, w, h);
-  if (m < 1) fxZoomLayer(context, A, w, h, 1 + 1.7 * qa ** 3, .75 * qa ** 2.2, 1, { glow: .12 * qa });
-  if (m > 0) fxZoomLayer(context, B, w, h, 1 + .9 * (1 - qb) ** 3, .6 * (1 - qb) ** 2.2, m, { glow: .12 * (1 - qb) });
+  if (m < 1) fxZoomLayer(context, A, w, h, 1 + 1.7 * qa ** 3, .75 * qa ** 2.2, 1);
+  if (m > 0) fxZoomLayer(context, B, w, h, 1 + .9 * (1 - qb) ** 3, .6 * (1 - qb) ** 2.2, m);
   // Speed lines radiating from the centre, strongest at the cut.
   const level = fxBell(p) ** 1.5;
   if (level > .01) {
@@ -268,7 +268,7 @@ function fxSpeedRamp(p, context, A, B, w, h) {
     context.translate(w / 2, h / 2);
     context.lineCap = 'round';
     context.strokeStyle = '#fff';
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 28; i++) {
       const angle = fxHash(i, frame) * Math.PI * 2;
       const inner = diagonal * (.18 + .5 * fxHash(i, frame + 9));
       const outer = inner + diagonal * (.25 + .35 * fxHash(i, frame + 17));
@@ -337,7 +337,7 @@ function fxSlowMotionBlur(p, context, A, B, w, h) {
     const k = 1 + .14 * level * (t + .5);
     fxCamera(c, w, h, k, k, .04 * level * t, w * .02 * level * Math.cos(t * 14), h * .02 * level * Math.sin(t * 14) - h * .03 * level * t);
     c.drawImage(img, 0, 0, w, h);
-  }, { blur: level * 3.5, count: 15, div: 5, name: 'dream', glow: .2 * level });
+  }, { blur: level * 3.5, count: 15, div: 5, name: 'dream' });
 }
 
 // ---- Colour and digital ----
