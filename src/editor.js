@@ -244,25 +244,13 @@ function drawSubjectEffect(target, effect, elapsed, strength, surface, subject) 
   const frame = target.canvas;
   const { width: w, height: h } = frame;
   const { mask, x, y, width, height } = subject;
-  const { range, size } = subject.geometry ?? bodyEffectDefaults;
+  const { range } = subject.geometry ?? bodyEffectDefaults;
   const drawMask = layer => layer.drawImage(mask, x, y, width, height);
   const layer = surface('subjectLayer');
   layer.clearRect(0, 0, w, h);
   layer.save();
   const pulse = .5 + .5 * Math.sin(elapsed * 4.2);
-  if (effect === 'Body Effects') {
-    layer.filter = 'blur(' + (Math.min(w, h) * (.013 + .025 * pulse) * range) + 'px)';
-    drawMask(layer);
-    layer.filter = 'none';
-    layer.globalCompositeOperation = 'source-in';
-    layer.fillStyle = 'hsl(' + (176 + elapsed * 49) % 360 + ',95%,62%)';
-    layer.fillRect(0, 0, w, h);
-    layer.globalCompositeOperation = 'destination-out';
-    layer.globalAlpha = .83;
-    drawMask(layer);
-    target.globalCompositeOperation = 'screen';
-    target.globalAlpha = strength * (.74 + .26 * pulse);
-  } else if (effect === 'AI Portrait') {
+  if (effect === 'AI Portrait') {
     const source = surface('source');
     source.clearRect(0, 0, w, h);
     source.drawImage(frame, 0, 0);
@@ -276,26 +264,6 @@ function drawSubjectEffect(target, effect, elapsed, strength, surface, subject) 
     layer.filter = 'none';
     layer.globalCompositeOperation = 'destination-in';
     drawMask(layer);
-  } else {
-    const colors = ['#fba548', '#ec549c', '#58dbc8', '#967bff'];
-    const drift = (elapsed * .32) % 1;
-    layer.lineCap = 'round';
-    for (let i = 0; i < 28; i++) {
-      const x = w * (((i * 29) % 97) / 97);
-      const y = h * ((((i * 41) % 101) / 101 + drift) % 1);
-      const taper = .42 + .44 * Math.sin(i * 1.6 + elapsed * 4) ** 2;
-      layer.globalAlpha = taper;
-      layer.strokeStyle = colors[i % colors.length];
-      layer.lineWidth = Math.min(w, h) * (.008 + (i % 4) * .004) * size;
-      layer.beginPath();
-      layer.moveTo(x - w * .06, y + h * .06);
-      layer.quadraticCurveTo(x, y - h * .02, x + w * (.045 + (i % 5) * .024), y - h * .11);
-      layer.stroke();
-    }
-    layer.globalAlpha = 1;
-    layer.globalCompositeOperation = 'destination-in';
-    drawMask(layer);
-    target.globalAlpha = strength;
   }
   layer.restore();
   target.drawImage(layer.canvas, 0, 0);
@@ -327,14 +295,12 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
     return;
   }
   if (bodyDistortionEffects.includes(effect)) {
-    drawBodyDistortion(target, effect, elapsed, strength, surface, subject);
+    drawBodyWarp(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
   if (auraEnergyEffects.includes(effect)) {
-    if (effect === 'Wings' && subject.bodySource) {
-      paintBehindBody(target, subject, layer => drawBodyEnergy(layer, effect, elapsed, strength, subject));
-    } else drawBodyEnergy(target, effect, elapsed, strength, subject);
+    drawEnergyLook(target, effect, elapsed, strength, subject, options);
     target.restore();
     return;
   }

@@ -397,12 +397,12 @@ function drawSmoke(target, elapsed, strength, options) {
     const sx = tileW / 256;
     const sy = tileH / 128;
     const offsetX = elapsed * spec.drift * tileW + Math.sin(elapsed * .31 + index * 1.7) * tileW * .05 + index * tileW * .37;
-    const offsetY = elapsed * spec.rise * tileH + index * tileH * .21;
+    const offsetY = -elapsed * spec.rise * tileH + index * tileH * .21;
     const rowHeight = Math.ceil(h / spec.strips);
     layer.fillStyle = pattern;
     layer.globalAlpha = clamp(spec.alpha * (.35 + .65 * Math.min(1.6, density)), 0, 1);
     for (let y = 0; y < h; y += rowHeight) {
-      // Smoke rises: the picture moves down the texture; each strip is swung sideways by a swirl that changes with height and time.
+      // Smoke rises: the texture scrolls upwards; each strip is swung sideways by a swirl that changes with height and time.
       const mid = (y + rowHeight / 2) / h;
       const swirl = spec.warp ? (Math.sin(mid * 6.283 * 1.3 + elapsed * .55 + index * 1.9) +
         .45 * Math.sin(mid * 6.283 * 3.1 - elapsed * .9 + index)) * spec.warp * tileW : 0;

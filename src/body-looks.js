@@ -607,47 +607,6 @@ function stoneCracks() {
   });
 }
 
-// Voronoi shards in the unit square: sites on a jittered grid, each cell clipped by the bisector with every other site.
-let shardCache;
-function shardCells() {
-  if (shardCache) return shardCache;
-  const cols = 6;
-  const rows = 6;
-  const sites = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const k = r * cols + c;
-      sites.push([(c + .5 + (lookHash(k * 3 + 1) - .5) * .8) / cols, (r + .5 + (lookHash(k * 3 + 2) - .5) * .8) / rows]);
-    }
-  }
-  shardCache = sites.map((site, i) => {
-    let polygon = [[0, 0], [1, 0], [1, 1], [0, 1]];
-    for (const [j, other] of sites.entries()) {
-      if (j === i || !polygon.length) continue;
-      const nx = other[0] - site[0];
-      const ny = other[1] - site[1];
-      const limit = (nx * (other[0] + site[0]) + ny * (other[1] + site[1])) / 2;
-      const next = [];
-      polygon.forEach((p, k) => {
-        const q = polygon[(k + 1) % polygon.length];
-        const dp = nx * p[0] + ny * p[1] - limit;
-        const dq = nx * q[0] + ny * q[1] - limit;
-        if (dp <= 0) next.push(p);
-        if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
-          const t = dp / (dp - dq);
-          next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
-        }
-      });
-      polygon = next;
-    }
-    const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
-    const cy = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
-    return { polygon, cx, cy, power: .55 + lookHash(i * 5 + 3) * .9, spin: (lookHash(i * 5 + 4) - .5) * .5,
-      tilt: lookHash(i * 5 + 5) * 6.28, jitter: (lookHash(i * 5 + 6) - .5) * .9 };
-  }).filter(shard => shard.polygon.length >= 3);
-  return shardCache;
-}
-
 // ------------------------------------------------------------------ Dark Angel
 
 // One wing in unit space (x outward from the shoulder, y down, span 1): arm, then three rows of layered feathers.
@@ -771,70 +730,6 @@ function drawDarkAngel(target, body, surface, subject, anchors, edge, elapsed, o
 
 // ------------------------------------------------------------------ Smoke Body
 
-function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) {
-  const { width: w, height: h } = target.canvas;
-  const k = .25;
-  const qw = Math.max(2, Math.round(w * k));
-  const qh = Math.max(2, Math.round(h * k));
-  const unit = Math.min(w, h);
-  const range = geometry.range;
-  const source = surface('lookSmokeMask', qw, qh);
-  source.clearRect(0, 0, qw, qh);
-  source.save();
-  source.scale(k, k);
-  drawBodyMaskImage(source, body, edge.canvas);
-  source.restore();
-  // The plume: the silhouette dragged upwards and outwards with falling strength, softened.
-  const plume = surface('lookSmokePlume', qw, qh);
-  plume.clearRect(0, 0, qw, qh);
-  plume.filter = 'blur(' + Math.max(1, unit * .035 * k * range) + 'px)';
-  for (let i = 0; i < 9; i++) {
-    const rise = i / 8;
-    plume.globalAlpha = (1 - rise * .7) * .95;
-    plume.drawImage(source.canvas, Math.sin(elapsed * .6 + i) * unit * .012 * k * range, -rise * unit * .3 * k * range,
-      qw * (1 + rise * .06), qh);
-  }
-  plume.filter = 'none';
-  const cloud = surface('lookSmokeCloud', qw, qh);
-  cloud.setTransform(1, 0, 0, 1, 0, 0);
-  cloud.globalCompositeOperation = 'source-over';
-  cloud.clearRect(0, 0, qw, qh);
-  cloud.imageSmoothingQuality = 'high';
-  const layers = [[1, .8, .1, .012, 1], [2, 1.1, .15, -.016, 1], [1, 1.6, .2, .02, .9]];
-  layers.forEach(([texture, scale, rise, drift, alpha], index) => {
-    const tileW = qw * scale;
-    const tileH = qw * scale * .5;
-    const sx = tileW / 256;
-    const sy = tileH / 128;
-    const tx = elapsed * drift * tileW + Math.sin(elapsed * .37 + index * 1.9) * tileW * .06 - index * tileW * .31;
-    const ty = -elapsed * rise * tileH - index * tileH * .27;
-    cloud.fillStyle = cloud.createPattern(smokeTexture(texture), 'repeat');
-    cloud.globalAlpha = alpha;
-    cloud.setTransform(sx, 0, 0, sy, tx, ty);
-    cloud.fillRect(-tx / sx, -ty / sy, qw / sx + 1, qh / sy + 1);
-  });
-  cloud.setTransform(1, 0, 0, 1, 0, 0);
-  // Wisps only where the plume is; a moody grey-violet; mostly kept off the face and body so the person stays visible.
-  cloud.globalCompositeOperation = 'destination-in';
-  cloud.globalAlpha = 1;
-  cloud.drawImage(plume.canvas, 0, 0);
-  cloud.drawImage(plume.canvas, 0, 0);
-  cloud.globalCompositeOperation = 'source-atop';
-  cloud.fillStyle = 'rgba(46,40,66,.62)';
-  cloud.fillRect(0, 0, qw, qh);
-  cloud.globalCompositeOperation = 'destination-out';
-  cloud.globalAlpha = .8;
-  cloud.drawImage(source.canvas, 0, 0);
-  cloud.globalAlpha = 1;
-  target.save();
-  target.imageSmoothingEnabled = true;
-  target.imageSmoothingQuality = 'high';
-  target.globalAlpha = opacity;
-  target.drawImage(cloud.canvas, 0, 0, w, h);
-  target.drawImage(cloud.canvas, 0, 0, w, h);
-  target.restore();
-}
-
 // ------------------------------------------------------------------ Statue / Stone
 
 function drawStatue(target, body, surface, edge, elapsed, opacity, geometry, anchors) {
@@ -924,82 +819,6 @@ function drawStatue(target, body, surface, edge, elapsed, opacity, geometry, anc
   layer.restore();
   target.globalAlpha = opacity;
   L.place(target);
-}
-
-// ------------------------------------------------------------------ Shatter Body
-
-function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry) {
-  const { width: w, height: h } = target.canvas;
-  const unit = Math.min(w, h);
-  const L = bodyCropLayer(surface, 'lookPerson', body, edge);
-  const person = L.ctx;
-  const bounds = bodyBoundsPx(body, edge);
-  const phase = (elapsed / 4.6) % 1;
-  const apart = Math.sin(Math.PI * (phase < 0 ? phase + 1 : phase)) ** 1.25 * Math.min(1, opacity);
-  const centre = [bounds.x + bounds.w * .5, bounds.y + bounds.h * .42];
-  // Where the body was: a dark void the shards drift away from (also hides the whole figure beneath them).
-  const hole = surface('lookVoid');
-  hole.clearRect(0, 0, w, h);
-  drawBodyMaskImage(hole, body, edge.canvas);
-  hole.globalCompositeOperation = 'source-in';
-  const depth = hole.createLinearGradient(0, bounds.y, 0, bounds.y + bounds.h);
-  depth.addColorStop(0, '#0b0a14');
-  depth.addColorStop(1, '#020208');
-  hole.fillStyle = depth;
-  hole.fillRect(0, 0, w, h);
-  hole.globalCompositeOperation = 'source-over';
-  target.globalAlpha = opacity;
-  target.drawImage(hole.canvas, 0, 0);
-  const lineWidth = Math.max(1, unit * .0026);
-  for (const shard of shardCells()) {
-    const px = shard.polygon.map(([u, v]) => [bounds.x + u * bounds.w, bounds.y + v * bounds.h]);
-    const cx = bounds.x + shard.cx * bounds.w;
-    const cy = bounds.y + shard.cy * bounds.h;
-    let ax = cx - centre[0];
-    let ay = cy - centre[1];
-    const length = Math.hypot(ax, ay) || 1;
-    ax /= length;
-    ay /= length;
-    const turn = shard.jitter;
-    const dx = ax * Math.cos(turn) - ay * Math.sin(turn);
-    const dy = ax * Math.sin(turn) + ay * Math.cos(turn);
-    const move = apart * unit * .075 * shard.power * geometry.range * (.5 + length / Math.max(bounds.w, bounds.h));
-    const minX = Math.min(...px.map(p => p[0]));
-    const minY = Math.min(...px.map(p => p[1]));
-    const maxX = Math.max(...px.map(p => p[0]));
-    const maxY = Math.max(...px.map(p => p[1]));
-    target.save();
-    target.globalAlpha = opacity;
-    target.translate(cx + dx * move, cy + dy * move + apart * unit * .012 * shard.power);
-    target.rotate(shard.spin * apart * geometry.range);
-    target.translate(-cx, -cy);
-    target.beginPath();
-    px.forEach(([x, y], i) => target[i ? 'lineTo' : 'moveTo'](x, y));
-    target.closePath();
-    target.save();
-    target.clip();
-    target.drawImage(person.canvas, (minX - L.rect.x) * L.s, (minY - L.rect.y) * L.s, (maxX - minX) * L.s, (maxY - minY) * L.s,
-      minX, minY, maxX - minX, maxY - minY);
-    // Glass: a diagonal sheen that differs per shard, brightening as it turns, and a faint blue tint.
-    const dir = shard.tilt + apart * shard.spin * 2;
-    const gx = Math.cos(dir) * (maxX - minX) * .6;
-    const gy = Math.sin(dir) * (maxY - minY) * .6;
-    const sheen = target.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
-    sheen.addColorStop(0, 'rgba(255,255,255,' + (.06 + apart * .26) + ')');
-    sheen.addColorStop(.5, 'rgba(210,235,255,0)');
-    sheen.addColorStop(1, 'rgba(180,215,255,' + (.04 + apart * .14) + ')');
-    target.fillStyle = sheen;
-    target.fillRect(minX, minY, maxX - minX, maxY - minY);
-    target.restore();
-    target.lineJoin = 'round';
-    target.strokeStyle = 'rgba(0,0,10,.6)';
-    target.lineWidth = lineWidth * 2;
-    target.stroke();
-    target.strokeStyle = 'rgba(235,246,255,' + (.42 + apart * .45) + ')';
-    target.lineWidth = lineWidth;
-    target.stroke();
-    target.restore();
-  }
 }
 
 // ------------------------------------------------------------------ Entry point for the Moody looks

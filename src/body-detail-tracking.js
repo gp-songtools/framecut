@@ -171,7 +171,7 @@ function faceDetailsFor(body, joints) {
     return [{ center, pupil: mesh[iris] }];
   });
   return { eyes, nose: mesh[1], mouth: bodyPointMean([mesh[13], mesh[14]]),
-    crown: mesh[10], head: bodyPointMean([mesh[10], mesh[152]]) };
+    crown: mesh[10], head: bodyPointMean([mesh[10], mesh[152]]), mesh };
 }
 
 function handDetailsFor(body, joints) {
@@ -210,7 +210,7 @@ function handDetailsFor(body, joints) {
         if (alignment > .74) limit = Math.max(limit, Math.min(.167, forearm * 1.02 + .035));
       }
       if (error > limit || others.some(other => distance(wrist, other) + .023 < error)) continue;
-      matches.push({ index, side, error, wrist, palm, elbow: anchor.elbow });
+      matches.push({ index, side, error, wrist, palm, elbow: anchor.elbow, tips: [4, 8, 12, 16, 20].map(i => points[i]) });
     }
   };
   for (const [index, points] of hands.entries()) trackHand(points, index);

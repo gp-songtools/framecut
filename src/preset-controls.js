@@ -13,6 +13,8 @@ const presetControls = {
   rimPulse: percentControl('Rim pulse (%)', 0, 100, 40),
   dim: percentControl('Dim background (%)', 0, 100, 35),
   outlineHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 320, step: '1' },
+  neonHue: { label: 'Neon colour (hue °)', min: 0, max: 360, initial: 320, step: '1' },
+  irisHue: { label: 'Iris colour (hue °)', min: 0, max: 360, initial: 265, step: '1' },
   glowHue: { label: 'Glow colour (hue °)', min: 0, max: 360, initial: 45, step: '1' },
   fade: percentControl('Fade (%)', 0, 100, 0),
   movement: percentControl('Motion amount (%)', 10, 175),
@@ -57,6 +59,17 @@ const presetControls = {
   vignetteSize: percentControl('Size (%)', 0, 100, 55),
   vignetteFeather: percentControl('Feather (%)', 0, 100, 50),
   vignetteRound: percentControl('Roundness (%)', 0, 100, 60),
+  energyPower: percentControl('Glow strength (%)', 0, 200),
+  electricHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 200, step: '1' },
+  lightningHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 205, step: '1' },
+  shockHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 262, step: '1' },
+  iceHue: { label: 'Tint (hue °)', min: 0, max: 360, initial: 195, step: '1' },
+  spiritHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 275, step: '1' },
+  energyHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 165, step: '1' },
+  wingHue: { label: 'Feather tint (hue °)', min: 0, max: 360, initial: 42, step: '1' },
+  haloHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 46, step: '1' },
+  laserHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 352, step: '1' },
+  flameHeight: percentControl('Flame height (%)', 30, 200),
   softBlur: { label: 'Blur radius (px)', min: 0, max: 40, initial: 4, step: '.1' }
 };
 

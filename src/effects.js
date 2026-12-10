@@ -1543,7 +1543,8 @@ function bodyEffectAnchors(body, detailKind) {
   const scale = pose?.scale ?? 1;
   const size = Math.max(8, Math.min(width, height) * scale * Math.max(.25, maxX - minX));
   const wrists = hands ? hands.map(hand => ({
-    wrist: projectDetail(hand.wrist), elbow: projectDetail(hand.elbow), palm: projectDetail(hand.palm), detailed: true
+    wrist: projectDetail(hand.wrist), elbow: projectDetail(hand.elbow), palm: projectDetail(hand.palm), detailed: true,
+    tips: hand.tips?.map(projectDetail)
   })) : ['left', 'right'].flatMap(side => {
     const wrist = landmark(side + 'Wrist');
     if (!wrist) return [];
@@ -1570,7 +1571,8 @@ function bodyEffectAnchors(body, detailKind) {
     hip: landmark(side + 'Hip'), knee: landmark(side + 'Knee'), ankle: landmark(side + 'Ankle')
   }));
   return { torso, shoulder: shoulder ?? torso, left, right, hips, eyes, pupils, ears, eyeMid, nose, wrists, legs, size,
-    angle: pose?.angle ?? 0, top, head, mouth: projectDetail(face?.mouth), detailedFace: Boolean(face) };
+    angle: pose?.angle ?? 0, top, head, mouth: projectDetail(face?.mouth), detailedFace: Boolean(face),
+    meshPoint: face?.mesh ? index => projectDetail(face.mesh[index]) : null };
 }
 
 function effectBodyAnchors(body, effect) {
@@ -1580,212 +1582,7 @@ function effectBodyAnchors(body, effect) {
   return body.anchorsByKind[bucket] ??= bodyEffectAnchors(body, kind);
 }
 
-function warpBodyRegion(target, source, center, radii, stretch, amount, surface, shift = 0) {
-  const { width: w, height: h } = source;
-  const [cx, cy] = center;
-  const [rx, ry] = radii;
-  const left = Math.max(0, Math.floor(cx - rx));
-  const top = Math.max(0, Math.floor(cy - ry));
-  const right = Math.min(w, Math.ceil(cx + rx));
-  const bottom = Math.min(h, Math.ceil(cy + ry));
-  const cropW = right - left;
-  const cropH = bottom - top;
-  if (cropW < 2 || cropH < 2) return;
-  const scale = Math.min(1, 220 / Math.max(cropW, cropH));
-  const width = Math.max(2, Math.round(cropW * scale));
-  const height = Math.max(2, Math.round(cropH * scale));
-  const sample = surface('bodyWarpPixels', width, height);
-  sample.clearRect(0, 0, width, height);
-  sample.drawImage(source, left, top, cropW, cropH, 0, 0, width, height);
-  const data = sample.getImageData(0, 0, width, height).data;
-  const result = sample.createImageData(width, height);
-  for (let y = 0; y < height; y++) {
-    const dy = top + y * cropH / height - cy;
-    for (let x = 0; x < width; x++) {
-      const dx = left + x * cropW / width - cx;
-      const radius = dx ** 2 / rx ** 2 + dy ** 2 / ry ** 2;
-      if (radius >= 1) continue;
-      const falloff = (1 - radius) ** 2;
-      const sx = clamp(x - dx * width / cropW * stretch[0] * falloff * amount, 0, width - 1);
-      const sy = clamp(y - (dy * stretch[1] + shift) * height / cropH * falloff * amount, 0, height - 1);
-      const px = Math.floor(sx), py = Math.floor(sy);
-      const nx = Math.min(width - 1, px + 1), ny = Math.min(height - 1, py + 1);
-      const ax = sx - px, ay = sy - py;
-      const index = (y * width + x) * 4;
-      for (let channel = 0; channel < 4; channel++) {
-        const upper = data[(py * width + px) * 4 + channel] * (1 - ax) + data[(py * width + nx) * 4 + channel] * ax;
-        const lower = data[(ny * width + px) * 4 + channel] * (1 - ax) + data[(ny * width + nx) * 4 + channel] * ax;
-        result.data[index + channel] = (upper * (1 - ay) + lower * ay) * (channel === 3 ? Math.min(1, falloff * 8) : 1);
-      }
-    }
-  }
-  sample.putImageData(result, 0, 0);
-  target.drawImage(sample.canvas, left, top, cropW, cropH);
-}
-
 const bodyFaceGraphics = new Set(['Emoji Face', '3D Sunglasses', 'Neon Mask']);
-
-function drawBodyFaceGraphic(target, effect, face, width, angle, strength, pupils) {
-  target.translate(...face);
-  target.rotate(angle);
-  target.scale(width, width);
-  target.globalAlpha = strength;
-  target.lineWidth = .065;
-  target.lineJoin = 'round';
-  if (effect === 'Emoji Face') {
-    target.fillStyle = '#ffc947';
-    target.beginPath();target.ellipse(0, .12, .73, .88, 0, 0, Math.PI * 2);target.fill();
-    target.fillStyle = '#443024';
-    for (const x of [-.25, .25]) {
-      target.beginPath();target.ellipse(x, -.04, .08, .12, 0, 0, Math.PI * 2);target.fill();
-    }
-    target.strokeStyle = '#693326';
-    target.beginPath();target.arc(0, .15, .32, .15, Math.PI - .15);target.stroke();
-  } else if (effect === '3D Sunglasses') {
-    const centers = pupils.map(([x, y]) => rotateOverlayPoint((x - face[0]) / width, (y - face[1]) / width, -angle))
-      .sort((a, b) => a[0] - b[0]);
-    target.strokeStyle = '#18152b';
-    if (centers.length === 2) {
-      target.beginPath();target.moveTo(centers[0][0], centers[0][1]);
-      target.lineTo(centers[1][0], centers[1][1]);target.stroke();
-    }
-    for (const [index, [cx, cy]] of centers.entries()) {
-      const x = cx - .225, y = cy - .17;
-      const color = index ? '#f44776' : '#21d8f5';
-      const glass = target.createLinearGradient(x, y, x + .45, y + .34);
-      glass.addColorStop(0, color);
-      glass.addColorStop(.75, '#20203c');
-      target.fillStyle = glass;
-      target.beginPath();target.roundRect(x, y, .45, .34, .085);target.fill();target.stroke();
-    }
-  } else {
-    target.strokeStyle = '#1af0db';
-    target.beginPath();
-    target.moveTo(-.67, -.25);target.lineTo(-.48, .49);target.lineTo(0, .79);
-    target.lineTo(.48, .49);target.lineTo(.67, -.25);target.lineTo(0, -.7);target.closePath();target.stroke();
-    target.strokeStyle = '#f05bff';
-    for (const [x, y] of pupils) {
-      const [u, v] = rotateOverlayPoint((x - face[0]) / width, (y - face[1]) / width, -angle);
-      target.beginPath();target.moveTo(u - .15, v);
-      target.lineTo(u, v - .1);target.lineTo(u + .15, v);target.lineTo(u, v + .1);
-      target.closePath();target.stroke();
-    }
-    target.beginPath();target.moveTo(-.21, .45);target.lineTo(0, .51);target.lineTo(.21, .45);target.stroke();
-  }
-}
-
-function drawBodyDistortion(target, effect, elapsed, strength, surface, subject) {
-  const body = subject.bodySource;
-  if (!body) return;
-  const anchors = effectBodyAnchors(body, effect);
-  const { pupils, nose, torso, shoulder, hips, legs, size } = anchors;
-  const geometry = subject.geometry ?? bodyEffectDefaults;
-  const offset = point => offsetBodyAnchor(point, geometry);
-  const scale = geometry.size;
-  const { width: w, height: h } = target.canvas;
-  const face = offset(pupils.length === 2 ? [(pupils[0][0] + pupils[1][0]) / 2, (pupils[0][1] + pupils[1][1]) / 2] : pupils[0] ?? nose);
-  const torsoEffect = effect === 'Slim Body' || effect === 'Stretch Body';
-  if (!face && !torsoEffect && effect !== 'Long Legs') return;
-  const amount = strength * (body.pose?.opacity ?? 1);
-  if (!amount) return;
-  const eyePair = [...pupils].sort((a, b) => a[0] - b[0]);
-  const eyeGap = eyePair.length === 2 ? Math.hypot(eyePair[1][0] - eyePair[0][0], eyePair[1][1] - eyePair[0][1]) : 0;
-  const faceSize = Math.max(size * .26, eyeGap * 1.85);
-  const faceAngle = eyeGap ? Math.atan2(eyePair[1][1] - eyePair[0][1], eyePair[1][0] - eyePair[0][0]) : anchors.angle;
-  if (bodyFaceGraphics.has(effect)) {
-    drawBodyFaceGraphic(target, effect, face, faceSize * scale, faceAngle, amount, pupils.map(offset));
-    return;
-  }
-  let source = subject.distortionSource;
-  if (!source) {
-    const copy = surface('bodyWarpSource');
-    copy.clearRect(0, 0, w, h);
-    copy.drawImage(target.canvas, 0, 0);
-    source = copy.canvas;
-    target.globalCompositeOperation = 'source-atop';
-  }
-  if (effect === 'Anime Eyes') {
-    const horizontal = Math.min(faceSize * .35, eyeGap ? eyeGap * .48 : Infinity) * scale;
-    const irisSize = faceSize * scale;
-    for (const eye of pupils.map(offset)) {
-      warpBodyRegion(target, source, eye, [horizontal, irisSize * .33], [.58, .88], amount, surface);
-      target.save();
-      target.translate(...eye);target.rotate(faceAngle);
-      target.globalAlpha = amount * .74;
-      target.fillStyle = '#6b82ff';
-      target.beginPath();target.ellipse(0, 0, irisSize * .094, irisSize * .137, 0, 0, Math.PI * 2);target.fill();
-      target.fillStyle = '#fff8fc';
-      target.beginPath();target.arc(-irisSize * .027, -irisSize * .053, irisSize * .034, 0, Math.PI * 2);target.fill();
-      target.restore();
-    }
-  } else if (effect === 'Big Head' || effect === 'Bobblehead') {
-    const bobble = effect === 'Bobblehead';
-    const swell = bobble ? .38 + .27 * Math.sin(elapsed * 8.5) : .66;
-    warpBodyRegion(target, source, offset(anchors.head) ?? face, [faceSize * 1.08 * scale, faceSize * 1.22 * scale],
-      [swell, swell], amount, surface, bobble ? Math.sin(elapsed * 9.8) * faceSize * .42 * scale : 0);
-  } else if (torsoEffect) {
-    const halfHeight = hips ? Math.max(size * .46, Math.hypot(hips[0] - shoulder[0], hips[1] - shoulder[1]) * 1.12) : size * .83;
-    const slim = effect === 'Slim Body';
-    warpBodyRegion(target, source, offset(torso), [size * .87 * scale, halfHeight * scale], slim ? [-.56, .08] : [.16, .72], amount, surface);
-  } else if (effect === 'Long Legs') {
-    for (const { hip, knee, ankle } of legs) {
-      if (!hip || !knee || !ankle) continue;
-      const center = [(knee[0] + ankle[0]) / 2, (hip[1] + ankle[1]) / 2];
-      const length = Math.hypot(ankle[0] - hip[0], ankle[1] - hip[1]);
-      warpBodyRegion(target, source, offset(center), [Math.max(size * .3, Math.abs(ankle[0] - hip[0]) * .75) * scale, length * .85 * scale],
-        [.04, .73], amount, surface, length * .11 * scale);
-    }
-  } else {
-    const radius = faceSize * .82 * scale;
-    const x = face[0] - radius, y = face[1] - radius;
-    target.beginPath();
-    target.ellipse(...face, radius, radius * 1.16, faceAngle, 0, Math.PI * 2);
-    target.clip();
-    if (effect === 'Pixel Face') {
-      const cells = Math.round(19 - amount * 12);
-      const pixel = surface('bodyPixelFace', cells, cells);
-      pixel.clearRect(0, 0, cells, cells);
-      pixel.drawImage(source, x, y - radius * .2, radius * 2, radius * 2.4, 0, 0, cells, cells);
-      target.globalAlpha = amount;
-      target.imageSmoothingEnabled = false;
-      target.drawImage(pixel.canvas, x, y - radius * .2, radius * 2, radius * 2.4);
-    } else {
-      const tick = Math.floor(elapsed * 14);
-      target.globalAlpha = amount * .88;
-      for (let row = 0; row < 13; row++) {
-        const y0 = y - radius * .3 + row * radius * .2;
-        const shift = (glitchNoise(tick * 113 + row * 23) - .5) * radius * .9 * amount;
-        target.filter = row % 3 === 0 ? 'hue-rotate(83deg) saturate(2)' : 'none';
-        target.drawImage(source, 0, y0, w, radius * .2, shift, y0, w, radius * .2);
-      }
-    }
-  }
-}
-
-function strokeEnergyBolt(target, start, end, color, unit, phase, spread = 1) {
-  const [x, y] = start;
-  const dx = end[0] - x;
-  const dy = end[1] - y;
-  const distance = Math.hypot(dx, dy);
-  if (distance < 1) return;
-  target.save();
-  target.strokeStyle = color;
-  target.shadowColor = color;
-  target.shadowBlur = unit * .28;
-  target.lineWidth = Math.max(1, unit * .09);
-  target.beginPath();
-  target.moveTo(x, y);
-  for (let i = 1; i < 9; i++) {
-    const jump = phase === null ? 0 : Math.sin(i * 7.71 + phase) * unit * .45 * spread;
-    target.lineTo(x + dx * i / 9 - dy / distance * jump, y + dy * i / 9 + dx / distance * jump);
-  }
-  target.lineTo(...end);
-  target.stroke();
-  target.strokeStyle = '#f4fcff';
-  target.lineWidth *= .37;
-  target.stroke();
-  target.restore();
-}
 
 function laserEyeRays({ eyes, pupils, ears = [], eyeMid, nose, angle = 0 }, frameWidth) {
   if (!pupils.length) return [];
@@ -1808,113 +1605,6 @@ function laserEyeRays({ eyes, pupils, ears = [], eyeMid, nose, angle = 0 }, fram
   const length = Math.abs(gaze) < .058 ? 0 : Math.min(.48, Math.abs(gaze) * 1.9) * frameWidth;
   const direction = Math.sign(gaze) * length;
   return pupils.map(start => ({ start, end: [start[0] + direction * ux, start[1] + direction * uy] }));
-}
-
-function drawBodyEnergy(target, effect, elapsed, strength, subject) {
-  const body = subject.bodySource;
-  if (!body) return;
-  const anchors = effectBodyAnchors(body, effect);
-  const { shoulder, left, right, eyeMid, nose, wrists, angle, top } = anchors;
-  const geometry = subject.geometry ?? bodyEffectDefaults;
-  const offset = point => offsetBodyAnchor(point, geometry);
-  const torso = offset(anchors.torso);
-  const size = anchors.size * geometry.size;
-  const reach = anchors.size * geometry.range;
-  const { width: w, height: h } = target.canvas;
-  const pulse = .8 + .2 * Math.sin(elapsed * 5) ** 2;
-  const opacity = strength * (body.pose?.opacity ?? 1);
-  target.globalAlpha = opacity * pulse;
-  if (effect === 'Laser Eyes') {
-    for (const ray of laserEyeRays(anchors, w)) {
-      const start = offset(ray.start);
-      if (subject.handOcclusion && target.isPointInPath(subject.handOcclusion, ...start)) continue;
-      const end = ray.end.map((value, axis) => start[axis] + (value - ray.start[axis]) * geometry.range);
-      paintRadialLight(target, ...start, size * .064, '#ff344c');
-      strokeEnergyBolt(target, start, end, '#ff3955', size * .049, null);
-    }
-  } else if (effect === 'Lightning Hands') {
-    for (const { palm, wrist, elbow, detailed } of wrists) {
-      const base = detailed ? wrist : elbow ?? anchors.torso;
-      const dx = palm[0] - base[0];
-      const dy = palm[1] - base[1];
-      const length = Math.max(1, Math.hypot(dx, dy));
-      const start = offset(palm);
-      for (let i = -1; i <= 1; i++) {
-        strokeEnergyBolt(target, start, [start[0] + dx / length * reach * .76 - i * reach * .2,
-          start[1] + dy / length * reach * .76 + i * reach * .31], '#62caff', size * .22, elapsed * 21 + i * 4);
-      }
-      paintRadialLight(target, ...start, size * .13, '#95e4ff');
-    }
-  } else if (effect === 'Ice Breath') {
-    if (!nose) return;
-    const [dx, dy] = rotateOverlayPoint(0, anchors.size * .095, angle);
-    const mouth = offset(anchors.mouth ?? [nose[0] + dx, nose[1] + dy]);
-    if (subject.handOcclusion && target.isPointInPath(subject.handOcclusion, ...mouth)) return;
-    const direction = eyeMid && nose[0] < eyeMid[0] - anchors.size * .04 ? -1 : 1;
-    for (let i = 9; i >= 0; i--) {
-      const phase = (elapsed * 1.22 + i * .1) % 1;
-      target.globalAlpha = opacity * (1 - phase) * .69;
-      paintRadialLight(target, mouth[0] + direction * phase * reach * .88, mouth[1] + phase * reach * .26 +
-        Math.sin(i * 3 + elapsed * 6) * phase * reach * .13, size * (.035 + phase * .19), i % 2 ? '#a5eaff' : '#ebfbff');
-    }
-  } else if (effect === 'Angel Halo') {
-    target.translate(...offset(top));
-    target.rotate(angle + Math.sin(elapsed * 2) * .07);
-    target.strokeStyle = '#fff2a0';
-    target.shadowColor = '#ffc553';
-    target.shadowBlur = size * .14;
-    target.lineWidth = Math.max(1, size * .025);
-    target.beginPath();
-    target.ellipse(0, -size * (.115 + Math.sin(elapsed * 3) * .019), size * .26, size * .075, 0, 0, 2 * Math.PI);
-    target.stroke();
-  } else if (effect === 'Wings') {
-    for (const [direction, anchor] of [[-1, left ?? shoulder], [1, right ?? shoulder]]) {
-      target.save();
-      target.translate(...offset(anchor));
-      target.rotate(angle + direction * Math.sin(elapsed * 4) * .19);
-      target.scale(direction * geometry.range, 1);
-      const glow = target.createLinearGradient(0, 0, size * 1.3, -size * .65);
-      glow.addColorStop(0, '#c2adffc2');
-      glow.addColorStop(.65, '#f5ecffed');
-      glow.addColorStop(1, '#c0eaff24');
-      target.fillStyle = glow;
-      for (let i = 0; i < 8; i++) {
-        const reach = size * (1.38 - i * .082);
-        const tip = size * (-.83 + i * .153);
-        target.beginPath();
-        target.moveTo(0, size * .08);
-        target.bezierCurveTo(reach * .49, -size * .78, reach * .7, tip * .88, reach, tip);
-        target.quadraticCurveTo(reach * .73, tip + size * .24, size * .02, size * .19);
-        target.fill();
-      }
-      target.restore();
-    }
-  } else if (effect === 'Electric Shock') {
-    const endpoints = wrists.length ? wrists.map(point => point.palm) : [left, right].filter(Boolean);
-    for (const point of endpoints) strokeEnergyBolt(target, torso, offset(point), '#a279ff', size * .3, elapsed * 23, geometry.range);
-    paintRadialLight(target, ...torso, size * .56, '#9a7cff');
-  } else {
-    const fire = effect === 'Fire Aura';
-    const electric = effect === 'Electric Aura';
-    const spirit = effect === 'Spirit Glow';
-    const color = fire ? '#ff7a31' : electric ? '#67d7ff' : spirit ? '#c394ed' : '#48f4bc';
-    target.globalAlpha = opacity * (spirit ? .3 : .43);
-    if (reach) paintRadialLight(target, ...torso, reach * (spirit ? 1.1 : .84), color);
-    const count = fire ? 28 : electric ? 13 : 18;
-    for (let i = 0; i < count; i++) {
-      const phase = (elapsed * (fire ? .9 : .42) + i * .618) % 1;
-      const sweep = i * 2.4 + elapsed * 2;
-      const x = torso[0] + Math.cos(sweep) * reach * (.29 + phase * .49);
-      const y = torso[1] + reach * (fire ? .55 - phase * 1.51 : Math.sin(sweep) * (.57 + phase * .35));
-      target.globalAlpha = opacity * Math.sin(Math.PI * phase) * (spirit ? .4 : .75);
-      if (electric) {
-        strokeEnergyBolt(target, [x, y], [x + size * .2 * Math.cos(sweep), y + size * .24 * Math.sin(sweep)],
-          color, size * .16, elapsed * 15 + i);
-      } else {
-        paintRadialLight(target, x, y, size * (.03 + (1 - phase) * (fire ? .15 : .088)), color);
-      }
-    }
-  }
 }
 
 // Opaque black cut-out with a pulsing coloured rim light along the mask edge and an optional darkened background.
@@ -2095,7 +1785,7 @@ function effectSettings(clip) {
     row.append(select);
     fields.push(row);
   }
-  const adjustments = videoEffectSettings(clip, bodyPresetFields[clip.effect]);
+  const adjustments = videoEffectSettings(clip, bodyPresetFields[clip.effect] ?? energyPresetFields[clip.effect]);
   const style = bodyStyleField(clip);
   if (style) fields.push(style);
   if (adjustments) fields.push(adjustments);
