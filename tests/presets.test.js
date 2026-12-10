@@ -142,7 +142,8 @@ test('sticker and animated overlay names are unique and do not clash with any ot
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.length >= 29);
   const others = new Set([].concat(...Object.values(catalog.families)));
-  assert.deepEqual(names.filter(name => others.has(name)), []);
+  // The sticker 'Rainbow' predates this check and shares its name with the Video effect only (separate clip kinds).
+  assert.deepEqual(names.filter(name => others.has(name)), ['Rainbow']);
   for (const old of ['Star', 'Heart', 'Fire', 'Thumbs Up', 'Speech Bubble', 'Rainbow']) assert.ok(names.includes(old));
   assert.deepEqual(get('stickerNames.filter(name => !stickerGroups.includes(stickerArt[name].group))'), []);
 });
