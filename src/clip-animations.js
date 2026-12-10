@@ -1160,8 +1160,8 @@ function drawRotationCombo(target, image, type, phase, options) {
   const turn = presetRatio(options, 'turn');
   if (type === 'Twirl' || type === 'Whirl') {
     const twirl = type === 'Twirl';
-    const twist = (twirl ? Math.sin(x) * 2.4 : bump * 2.3) * turn;
-    drawSwirl(target, image, { twist, falloff: twirl ? 2.2 : .8, zoom: 1 + .2 * Math.min(1, Math.abs(twist) / 2) });
+    const twist = (twirl ? Math.sin(x) * 2.4 : bump * 1.7) * turn;
+    drawSwirl(target, image, { twist, falloff: twirl ? 2.2 : .8, zoom: 1 + .3 * Math.min(1, Math.abs(twist) / 1.7) });
     return;
   }
   // Whole turns only (the picture must come back upright at the wrap).
