@@ -61,7 +61,8 @@
 - Use `src/shortcuts.js` for the Keyboard shortcuts dialog (footer button and `?`); list every new shortcut there. Rarer timeline commands (Ripple delete, Close gaps) live in the toolbar's More menu (`#editMore` / `#editMenu`, `role=menu`) so the toolbar stays one row at 1280 px and up.
 - Use `project-files.js` for offline project files. Save a versioned JSON manifest plus original media bytes in one `.framecut` file. Stage restored media before replacing the active project.
 - Export in `renderExport()` through canvas capture and the Web Audio mix with MediaRecorder. The browser creates the output download from a blob.
-- Deploy via `.github/workflows/pages.yml`. Actions rebuilds from committed source and publishes only `_site/index.html`.
+- The user guide is `src/help.html` (standalone page, same tokens and UI fonts as the app; `build.py` embeds the fonts and writes the generated, git-ignored root `help.html`). Its WebP screenshots live in `help/img/` (tracked, 1280 px wide, made from generated media and the demo project only, annotated with numbered orange boxes explained in each `figcaption`). The app footer's **Guide** link and the Keyboard shortcuts dialog point to `help.html`. Button and label names in the guide must match the UI exactly (Place clips…, Save timed lyrics to song spec, Delete track, ...): when a label, flow or the song spec / GP Producer hand-off changes, update the guide and re-shoot the affected screenshots. It ends with the Cloudflare Web Analytics snippet like the app.
+- Deploy via `.github/workflows/pages.yml`. Actions rebuilds from committed source and publishes only `_site/index.html`, `_site/help.html` and `_site/help/` (the guide's images); nothing else.
 
 ## Decisions and constraints
 

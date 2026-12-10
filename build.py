@@ -96,3 +96,7 @@ ui_font_faces = "\n".join(
 )
 page = page.replace("/* BUNDLED_UI_FONT_FACES */", ui_font_faces)
 (root / "index.html").write_text(page.replace("/* APP_SCRIPT */", script), encoding="utf-8")
+
+# Guide page: fonts are embedded like the app's; its images live in help/ and are published with it.
+guide = (source / "help.html").read_text(encoding="utf-8").replace("/* BUNDLED_UI_FONT_FACES */", ui_font_faces)
+(root / "help.html").write_text(guide, encoding="utf-8")
