@@ -463,8 +463,9 @@ function drawElectricShock(sc, elapsed, strength, options) {
 // ------------------------------------------------------------------ Fire Aura
 
 const fireRamp = (() => {
-  const stops = [[0, 70, 4, 0, 0], [.14, 150, 18, 2, .5], [.3, 225, 55, 6, .9], [.5, 255, 118, 16, 1], [.72, 255, 186, 52, 1],
-    [.88, 255, 232, 130, 1], [1, 255, 252, 214, 1]];
+  // Colour only (alpha is set per pixel): deep red, orange, yellow, with a small pale core at the very top of the scale.
+  const stops = [[0, 60, 4, 2], [.2, 140, 14, 4], [.42, 210, 48, 8], [.62, 244, 96, 14], [.8, 255, 156, 36], [.93, 255, 206, 96],
+    [1, 255, 236, 170]];
   const table = new Uint8Array(256 * 4);
   for (let i = 0; i < 256; i++) {
     const v = i / 255;
@@ -473,7 +474,8 @@ const fireRamp = (() => {
     const a = stops[j - 1];
     const b = stops[j];
     const t = (v - a[0]) / (b[0] - a[0]);
-    for (let c = 0; c < 4; c++) table[i * 4 + c] = (a[c + 1] + (b[c + 1] - a[c + 1]) * t) * (c === 3 ? 255 : 1);
+    for (let c = 0; c < 3; c++) table[i * 4 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * t;
+    table[i * 4 + 3] = 255;
   }
   return table;
 })();
@@ -506,7 +508,7 @@ function drawFireAura(sc, elapsed, strength, options) {
   const heightRatio = presetRatio(options, 'flameHeight');
   const [bx0, by0, bx1, by1] = sc.edge.box;
   const personRows = Math.max(20, (by1 - by0) * sc.body.height * (sc.body.pose?.scale ?? 1) * k);
-  const rows = personRows * .34 * heightRatio * Math.max(.5, sc.geometry.range);
+  const rows = personRows * .27 * heightRatio * Math.max(.5, sc.geometry.range);
   const decay = 1 - 1 / Math.max(6, rows * .62);
   for (let y = qh - 1; y >= 0; y--) {
     const row = y * qw;
@@ -517,7 +519,7 @@ function drawFireAura(sc, elapsed, strength, options) {
       if (y < qh - 1) {
         const left = heat[below + Math.max(0, x - 1)];
         const right = heat[below + Math.min(qw - 1, x + 1)];
-        up = decay * (.5 * heat[below + x] + .25 * (left + right));
+        up = decay * (.8 * heat[below + x] + .1 * (left + right));
       }
       heat[row + x] = m > up ? m : up;
     }
@@ -539,44 +541,62 @@ function drawFireAura(sc, elapsed, strength, options) {
   const out = energyCtx('enFire', qw, qh, true);
   const image = out.createImageData(qw, qh);
   const px = image.data;
-  const rise = elapsed * qh * .42;
-  const flare = .92 + .08 * Math.sin(elapsed * 9.1) + .05 * Math.sin(elapsed * 23.7);
+  const flare = .93 + .07 * Math.sin(elapsed * 9.1) + .04 * Math.sin(elapsed * 23.7);
+  const speed = qh * .55;
   for (let y = 0; y < qh; y++) {
-    const sway = Math.sin(y * .045 + elapsed * 2.1) * 3.2;
+    const sway = Math.sin(y * .05 + elapsed * 2.1) * 3 + Math.sin(y * .13 - elapsed * 3.7) * 1.4;
     for (let x = 0; x < qw; x++) {
       const i = y * qw + x;
       const hh = heat[i];
-      if (hh < .035) continue;
-      const u = x * .62 + sway + Math.sin(elapsed * 1.3 + y * .02) * 2;
-      const v = y * .3 + rise * .4;
-      const n = .6 * sample(u, v) + .4 * sample(u * 2.1 + 40, v * 2.1 + rise * .5);
-      let f = (hh * 1.4 * flare - n * 1.2 + .12) * 2;
-      f *= .9;
+      if (hh < .03) continue;
+      const solidA = solid[i * 4 + 3];
+      if (solidA > 240) continue;
+      // Tall thin tongues: noise stretched along the flame direction, scrolling upwards, domain-warped by a slower field.
+      const v0 = y * 1.1 + elapsed * 78;
+      const wu = sample(x * 1.3 + 17, v0 * .45 + 5) - .5;
+      const wv = sample(x * 1.3 + 90, v0 * .45 + 61) - .5;
+      const u = x * 4.2 + sway * 4 + wu * 70;
+      const v = v0 + wv * 40;
+      const n1 = sample(u, v);
+      const n2 = sample(u * 2.1 + 40, v * 1.7 + elapsed * 40);
+      const n3 = sample(u * 4.3 + 11, v * 3 + elapsed * 90);
+      const n = clamp(((n1 * .5 + n2 * .32 + n3 * .18) - .5) * 3 + .5, 0, 1);
+      // Each column gets its own reach; the threshold rises as the heat decays so the tips break into wisps.
+      let f = (hh * flare * (.3 + 1.2 * n) - .36) * 4;
       f = f < 0 ? 0 : f > 1 ? 1 : f;
-      f *= 1 - .94 * (solid[i * 4 + 3] / 255);
-      if (f < .01) continue;
-      const c = Math.min(255, Math.round(f * 255)) * 4;
+      f *= f * (3 - 2 * f);
+      f *= 1 - solidA / 255;
+      if (f < .012) continue;
+      const hot = Math.min(1, hh * hh * (.4 + .8 * n) * 1.05);
+      const c = Math.min(255, Math.round((.1 + .62 * f * (.5 + .5 * hot) + .28 * hot * f) * 255)) * 4;
       px[i * 4] = fireRamp[c];
       px[i * 4 + 1] = fireRamp[c + 1];
       px[i * 4 + 2] = fireRamp[c + 2];
-      px[i * 4 + 3] = fireRamp[c + 3];
+      px[i * 4 + 3] = Math.round(255 * f * (.5 + .22 * n));
     }
   }
   out.putImageData(image, 0, 0);
   const { target } = sc;
-  // Orange light on the figure and its surroundings, flickering with the flames.
-  const flicker = .75 + .25 * Math.sin(elapsed * 11) * Math.sin(elapsed * 7.3 + 1);
-  energyPlace(target, energyRim(sc, 'hsla(22,100%,52%,1)', sc.unit * .05, sc.unit * .02), alpha * flicker * .85);
-  energyPlace(target, out, alpha, 'source-over');
-  energyPlace(target, out, alpha * .5, 'lighter');
+  // Warm flickering light on the figure's edge and the air around it.
+  const flicker = .7 + .3 * Math.sin(elapsed * 11) * Math.sin(elapsed * 7.3 + 1) + .08 * Math.sin(elapsed * 29);
+  energyPlace(target, energyRim(sc, 'hsla(20,100%,46%,1)', sc.unit * .05, sc.unit * .016), alpha * flicker * .5);
+  energyPlace(target, out, alpha * .85, 'lighter');
+  energyPlace(target, out, alpha * .45, 'source-over');
   const bloom = energyCtx('enFireBloom', Math.max(2, qw >> 2), Math.max(2, qh >> 2));
   bloom.drawImage(out.canvas, 0, 0, bloom.canvas.width, bloom.canvas.height);
-  energyPlace(target, bloom, alpha * .8);
+  energyPlace(target, bloom, alpha * .2);
+  // A faint pale heat shimmer above the flames.
+  const haze = energyCtx('enFireHaze', Math.max(2, qw >> 3), Math.max(2, qh >> 3));
+  haze.drawImage(out.canvas, 0, 0, haze.canvas.width, haze.canvas.height);
+  haze.globalCompositeOperation = 'source-atop';
+  haze.fillStyle = 'rgba(255,170,90,.5)';
+  haze.fillRect(0, 0, haze.canvas.width, haze.canvas.height);
+  energyPlace(target, haze, alpha * .3);
   // Embers lifting off the silhouette.
   const dot = particleSprite('ember-hot');
   target.save();
   target.globalCompositeOperation = 'lighter';
-  for (let e = 0; e < 38; e++) {
+  for (let e = 0; e < 26; e++) {
     const life = 1.6 + 1.8 * pn(e, 1, 3);
     const t = elapsed / life + pn(e, 2, 3);
     const slot = Math.floor(t);
@@ -587,27 +607,40 @@ function drawFireAura(sc, elapsed, strength, options) {
     const x = origin[0] + Math.sin(age * 6 + e * 2.3) * sc.unit * .02 * age + (pn(e, 4, 3) - .5) * sx * .6;
     const y = origin[1] - sx * (.7 + 1.4 * age) * 1.2;
     const fade = Math.min(1, age * 7) * (1 - age) ** 1.4 * (.6 + .4 * Math.sin(elapsed * 17 + e * 5.1) ** 2);
-    drawSprite(target, dot, x, y, sc.unit * (.006 + .01 * pn(e, 5, 3)) * (1 - age * .5), alpha * fade);
+    drawSprite(target, dot, x, y, sc.unit * (.0035 + .006 * pn(e, 5, 3)) * (1 - age * .5), alpha * fade);
   }
   target.restore();
 }
 
 // ------------------------------------------------------------------ Ice Breath
 
-function breathSprite(variant) {
-  return particleCanvas(energyBakeKey('vapour', variant), 128, 128, (ctx, w) => {
+// A wispy vapour puff: ridged, domain-warped noise under a very soft falloff, so it reads as a thin veil and never a disc.
+function breathSprite(variant, hue) {
+  const tone = Math.round(hue / 12);
+  return particleCanvas(energyBakeKey('vapour2', variant, tone), 128, 128, (ctx, w) => {
     const noise = bodyTileNoise(w, w, 3, 4, 97 + variant * 13);
+    const warp = bodyTileNoise(w, w, 2, 3, 41 + variant * 7);
     const image = ctx.createImageData(w, w);
+    const s = .55;
+    const l = .9;
+    const q = s * Math.min(l, 1 - l);
+    const channel = n => {
+      const kk = (n + (tone * 12) / 30) % 12;
+      return Math.round(255 * (l - q * Math.max(-1, Math.min(kk - 3, 9 - kk, 1))));
+    };
     for (let y = 0; y < w; y++) {
       for (let x = 0; x < w; x++) {
+        const i = y * w + x;
         const d = Math.hypot(x - w / 2 + .5, y - w / 2 + .5) / (w / 2);
-        const falloff = d >= 1 ? 0 : (1 - d * d) ** 1.6;
-        const a = clamp(falloff * (.25 + 1.5 * noise[y * w + x] ** 1.6), 0, 1);
-        const i = (y * w + x) * 4;
-        image.data[i] = 236;
-        image.data[i + 1] = 246;
-        image.data[i + 2] = 255;
-        image.data[i + 3] = Math.round(a * 255);
+        const falloff = d >= 1 ? 0 : (1 - d * d) ** 2.2;
+        const xw = Math.min(w - 1, Math.max(0, Math.round(x + (warp[i] - .5) * 30)));
+        const yw = Math.min(w - 1, Math.max(0, Math.round(y + (warp[(w - 1 - y) * w + x] - .5) * 30)));
+        const n = noise[yw * w + xw];
+        const wisp = clamp((n - .36) * 3.2, 0, 1);
+        image.data[i * 4] = channel(0);
+        image.data[i * 4 + 1] = channel(8);
+        image.data[i * 4 + 2] = channel(4);
+        image.data[i * 4 + 3] = Math.round(clamp(falloff * wisp, 0, 1) * 255);
       }
     }
     ctx.putImageData(image, 0, 0);
@@ -652,60 +685,55 @@ function drawIceBreath(sc, elapsed, strength, options) {
   if (sc.occlusion && target.isPointInPath(sc.occlusion, ...mouth)) return;
   const eyeMid = anchors.eyeMid ?? nose;
   const turn = clamp((nose[0] - eyeMid[0]) / Math.max(1, anchors.size * .09), -1, 1);
-  // Head-relative breath direction: down and forward, towards the side the face is turned to.
-  const [dirX, dirY] = rotateOverlayPoint(turn * .8, 1 - Math.abs(turn) * .35, anchors.angle);
-  const dl = Math.hypot(dirX, dirY) || 1;
-  const dir = [dirX / dl, dirY / dl];
-  const side = [-dir[1], dir[0]];
-  const period = 2.15;
+  const period = 2.3;
   const base = Math.floor(elapsed / period);
   const unit = sc.unit * Math.max(.5, sc.geometry.size);
   const range = Math.max(.3, sc.geometry.range);
-  const cloud = [breathSprite(0), breathSprite(1), breathSprite(2)];
+  const cloud = [0, 1, 2].map(v => breathSprite(v, hue));
   const star = crystalSprite();
   target.save();
   target.globalCompositeOperation = 'source-over';
   const stars = [];
   for (let k = base - 1; k <= base; k++) {
     const start = k * period;
-    for (let i = 0; i < 34; i++) {
-      const delay = .55 * pn(k, i, 11) ** 1.2;
+    // Outward (the way the face is turned, else a side picked per breath) and slightly upward.
+    const sideways = Math.abs(turn) > .2 ? Math.sign(turn) : (pn(k, 3, 77) < .5 ? -1 : 1);
+    const [dirX, dirY] = rotateOverlayPoint(sideways * (.75 + .25 * Math.abs(turn)), -.3 - .12 * pn(k, 4, 77), anchors.angle);
+    const dl = Math.hypot(dirX, dirY) || 1;
+    const dir = [dirX / dl, dirY / dl];
+    const side = [-dir[1], dir[0]];
+    for (let i = 0; i < 40; i++) {
+      const delay = .5 * (i / 40) ** 1.1 + .04 * pn(k, i, 11);
       const age = elapsed - start - delay;
-      const life = 1.55 + .7 * pn(k, i, 12);
+      const life = 1.35 + .5 * pn(k, i, 12);
       if (age < 0 || age > life) continue;
-      const speed = unit * (.3 + .4 * pn(k, i, 13)) * range * (1 - delay * .8);
-      const drag = (1 - Math.exp(-age * 2.1)) / 2.1;
-      const spread = (pn(k, i, 14) - .5) * (.5 + age * .5);
-      const sink = unit * .035 * age ** 1.35;
-      const drift = Math.sin(age * 1.7 + pn(k, i, 15) * 6) * unit * .012 * age;
-      const x = mouth[0] + (dir[0] + side[0] * spread) * speed * drag + side[0] * drift;
-      const y = mouth[1] + (dir[1] + side[1] * spread) * speed * drag + sink + side[1] * drift;
-      const grow = 1 - Math.exp(-age * 1.7);
-      const radius = unit * (.02 + .12 * grow) * (.7 + .65 * pn(k, i, 16));
-      const rise = Math.min(1, age / .1);
-      const fall = (1 - age / life) ** 1.25;
-      const a = alpha * rise * fall * (.62 + .3 * pn(k, i, 17));
+      const u = age / life;
+      const speed = unit * (.36 + .36 * pn(k, i, 13)) * range * (1 - delay * .6);
+      const drag = (1 - Math.exp(-age * 2.4)) / 2.4;
+      const spread = (pn(k, i, 14) - .5) * (.25 + age * .55);
+      const lift = unit * .028 * age ** 1.5;
+      const meander = Math.sin(age * 2.1 + pn(k, i, 15) * 6.28) * unit * .016 * age;
+      const x = mouth[0] + (dir[0] + side[0] * spread) * speed * drag + side[0] * meander;
+      const y = mouth[1] + (dir[1] + side[1] * spread) * speed * drag - lift + side[1] * meander;
+      const radius = unit * (.03 + .13 * (1 - Math.exp(-age * 1.8))) * (.75 + .6 * pn(k, i, 16));
+      const rise = Math.min(1, age / .14);
+      const fall = (1 - u) ** 1.7;
+      const a = alpha * rise * fall * (.27 + .15 * pn(k, i, 17));
       target.save();
       target.translate(x, y);
-      target.rotate(pn(k, i, 18) * 6.28 + age * .35 * (pn(k, i, 19) - .5));
+      target.rotate(pn(k, i, 18) * 6.28 + age * .4 * (pn(k, i, 19) - .5));
       target.globalAlpha = clamp(a, 0, 1);
-      target.drawImage(cloud[i % 3], -radius, -radius, radius * 2, radius * 2);
+      target.drawImage(cloud[i % 3], -radius, -radius * (.8 + .3 * pn(k, i, 24)), radius * 2, radius * 1.8);
       target.restore();
-      if (i % 3 === 0 && fall > .12) stars.push([x + (pn(k, i, 20) - .5) * radius, y + (pn(k, i, 21) - .5) * radius, age, i, k, fall]);
+      if (i % 7 === 0 && age < .7 && fall > .3) stars.push([x, y, age, i, k, fall]);
     }
   }
-  // A faint cold tint across the cloud and tiny ice crystals glinting in it.
+  // Tiny frost sparkles glinting near the mouth.
   target.globalCompositeOperation = 'lighter';
   for (const [x, y, age, i, k, fall] of stars) {
-    const twinkle = Math.max(0, Math.sin(age * 8 + pn(k, i, 22) * 9)) ** 3;
+    const twinkle = Math.max(0, Math.sin(age * 14 + pn(k, i, 22) * 9)) ** 4;
     if (twinkle < .05) continue;
-    drawSprite(target, star, x, y, unit * (.008 + .008 * pn(k, i, 23)), alpha * twinkle * fall * .9);
-  }
-  const exhale = Math.max(0, 1 - (elapsed - base * period) / .5);
-  if (exhale > 0) {
-    drawSprite(target, radialSprite(energyBakeKey('cold', Math.round(hue)), 64, [[0, energyHsl(hue, 100, 90, .55)],
-      [.5, energyHsl(hue, 90, 75, .18)], [1, energyHsl(hue, 90, 70, 0)]]), mouth[0] + dir[0] * unit * .04, mouth[1] + dir[1] * unit * .04,
-    unit * .09, alpha * exhale);
+    drawSprite(target, star, x, y, unit * (.005 + .005 * pn(k, i, 23)), alpha * twinkle * fall * .8);
   }
   target.restore();
 }
