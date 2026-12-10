@@ -71,10 +71,56 @@ function guidedMask(work, w, h, r, eps) {
 
 function newEdgeWork(n) {
   const work = {};
-  for (const name of ['guide', 'input', 'tmp', 'ip', 'ii', 'mI', 'mp', 'mip', 'mii', 'a', 'b', 'ma', 'mb', 'q']) {
+  for (const name of ['guide', 'input', 'band', 'fg', 'bg', 'sum', 'tmp', 'u1', 'u2', 'ip', 'ii', 'mI', 'mp', 'mip', 'mii', 'a', 'b', 'ma', 'mb', 'q']) {
     work[name] = new Float32Array(n);
   }
   return work;
+}
+
+// Colour refinement of the uncertain band around the coarse mask: each band pixel is compared with the local mean colour of
+// the confident person and the confident background nearby, so the edge lands on the hair / shoulder / clothing boundary
+// even where the model's mask is a few pixels too generous.
+function colourRefineMask(work, rgb, w, h, r) {
+  const n = w * h;
+  const { input: p, fg, bg, band, tmp, u1, u2, sum } = work;
+  boxFilter(p, sum, tmp, w, h, Math.max(3, Math.round(r * .8)));
+  for (let i = 0; i < n; i++) {
+    band[i] = sum[i] > .02 && sum[i] < .98 ? 1 : 0;
+    fg[i] = smoothBand(.7, .95, p[i]);
+    bg[i] = 1 - smoothBand(.04, .3, p[i]);
+  }
+  const nearFg = work.mp;
+  const nearBg = work.mI;
+  boxFilter(fg, nearFg, tmp, w, h, r);
+  boxFilter(bg, nearBg, tmp, w, h, r);
+  const means = [[], []];
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < n; i++) { u1[i] = rgb[i * 4 + c] * fg[i]; u2[i] = rgb[i * 4 + c] * bg[i]; }
+    const a = new Float32Array(n);
+    const b = new Float32Array(n);
+    boxFilter(u1, a, tmp, w, h, r);
+    boxFilter(u2, b, tmp, w, h, r);
+    means[0].push(a);
+    means[1].push(b);
+  }
+  for (let i = 0; i < n; i++) {
+    if (!band[i] || nearFg[i] < .02 || nearBg[i] < .02) { work.q[i] = p[i]; continue; }
+    let df = 0;
+    let db = 0;
+    let contrast = 0;
+    for (let c = 0; c < 3; c++) {
+      const mf = means[0][c][i] / nearFg[i];
+      const mb = means[1][c][i] / nearBg[i];
+      const v = rgb[i * 4 + c];
+      df += (v - mf) ** 2;
+      db += (v - mb) ** 2;
+      contrast += (mf - mb) ** 2;
+    }
+    const likelihood = db / (df + db + 25);
+    const confidence = Math.min(1, contrast / 5000) * .62;
+    work.q[i] = p[i] * (1 - confidence) + (likelihood > .5 ? Math.min(1, likelihood * 1.25) : likelihood * .8) * confidence;
+  }
+  for (let i = 0; i < n; i++) work.input[i] = work.q[i];
 }
 
 // Marching squares on a padded alpha field. Returns closed paths of [x, y] in field pixels (interpolated crossings).
@@ -205,6 +251,7 @@ function refinedBodyMask(body) {
     work.guide[i] = (rgb[i * 4] * .299 + rgb[i * 4 + 1] * .587 + rgb[i * 4 + 2] * .114) / 255;
     work.input[i] = alpha.data[i * 4 + 3] / 255;
   }
+  colourRefineMask(work, rgb, w, h, Math.max(6, Math.round(w / 24)));
   guidedMask(work, w, h, Math.max(3, Math.round(w / 52)), .0035);
   const { q } = work;
   const delta = at !== null && track.at !== null ? at - track.at : 0;
@@ -249,7 +296,7 @@ function refinedBodyMask(body) {
         return px >= 0 && py >= 0 && px < w && py < h && q[py * w + px] >= bodyEdgeThreshold;
       };
       cached = traceFieldContours(padded, w, h, bodyEdgeThreshold).map(path =>
-        orientOutward(smoothClosedPath(path, 2), inside).map(([x, y]) => [x / w, y / h]));
+        orientOutward(smoothClosedPath(path, 4), inside).map(([x, y]) => [x / w, y / h]));
       return cached;
     }
   };
@@ -286,6 +333,51 @@ function bodyBoundsPx(body, edge) {
 // The person cut out of the picture with the refined matte.
 function isolateRefinedSubject(output, body, edge, w, h) {
   isolateTrailSubject(output, { ...body, mask: edge.canvas }, w, h);
+}
+
+// The person cut out into a layer that covers only their bounding box (at most 720 px on the long side), so full-frame blend
+// passes stay cheap. Work in the layer with L.mask(ctx) / L.local; draw it back with L.place(target).
+function bodyCropLayer(surface, name, body, edge) {
+  const b = bodyBoundsPx(body, edge);
+  const pad = Math.max(b.w, b.h) * .04;
+  const rect = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
+  const s = Math.min(1, 720 / Math.max(rect.w, rect.h));
+  const cw = Math.max(2, Math.ceil(rect.w * s));
+  const ch = Math.max(2, Math.ceil(rect.h * s));
+  const ctx = surface(name, cw, ch);
+  const base = () => ctx.setTransform(s, 0, 0, s, -rect.x * s, -rect.y * s);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.filter = 'none';
+  ctx.clearRect(0, 0, cw, ch);
+  base();
+  const { x, y, width, height, pose } = body;
+  ctx.save();
+  if (pose) {
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angle);
+    ctx.scale(pose.scale, pose.scale);
+  }
+  const ox = pose ? -width / 2 : x;
+  const oy = pose ? -height / 2 : y;
+  ctx.drawImage(body.media, ox, oy, width, height);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(edge.canvas, ox, oy, width, height);
+  ctx.restore();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const layer = { ctx, rect, s, w: cw, h: ch,
+    local: { x: (b.x - rect.x) * s, y: (b.y - rect.y) * s, w: b.w * s, h: b.h * s },
+    // Draws the matte (optionally offset in frame pixels) in layer space.
+    mask(target, dx = 0, dy = 0) {
+      target.save();
+      target.setTransform(s, 0, 0, s, -rect.x * s, -rect.y * s);
+      drawBodyMaskImage(target, body, edge.canvas, dx, dy);
+      target.restore();
+    },
+    place(target) { target.drawImage(ctx.canvas, rect.x, rect.y, rect.w, rect.h); }
+  };
+  return layer;
 }
 
 // ------------------------------------------------------------------ Outlines
@@ -483,7 +575,7 @@ function stoneCracks() {
     };
     for (let i = 0; i < 7; i++) {
       crack(lookHash(i * 13 + 1) * 512, lookHash(i * 13 + 2) * 512, lookHash(i * 13 + 3) * 6.28, 190 + lookHash(i * 13 + 4) * 160,
-        3.4 - lookHash(i * 13 + 5), 0, 1000 + i * 97);
+        5 - lookHash(i * 13 + 5) * 1.5, 0, 1000 + i * 97);
     }
   });
 }
@@ -548,7 +640,7 @@ function darkWingFeathers(ctx, elapsed, opacity) {
     const angle = (-.12 + (1 - s) * 2.1) * spread + wave + jitter;
     const long = row === 0 ? .5 + .52 * s ** .7 : row === 1 ? .22 + .26 * s ** .6 : .1 + .12 * s ** .5;
     const length = long * (1 + (lookHash(row * 53 + index * 11) - .5) * .12);
-    const width = (row === 0 ? .082 : row === 1 ? .074 : .058) * (1 + s * .25);
+    const width = (row === 0 ? .13 : row === 1 ? .11 : .085) * (1 + s * .25);
     ctx.save();
     ctx.translate(bx, by);
     ctx.rotate(angle);
@@ -627,28 +719,27 @@ function drawDarkWings(layer, anchors, elapsed, opacity, geometry) {
 function drawDarkAngel(target, body, surface, subject, anchors, edge, elapsed, opacity, geometry) {
   const { width: w, height: h } = target.canvas;
   paintBehindBody(target, subject, layer => drawDarkWings(layer, anchors, elapsed, opacity, geometry), edge.canvas);
-  const layer = surface('lookPerson');
-  isolateRefinedSubject(layer, body, edge, w, h);
+  const L = bodyCropLayer(surface, 'lookPerson', body, edge);
+  const layer = L.ctx;
   layer.save();
   // A dark figure: drained of colour, pushed into deep violet shadow, a trace of the original detail left.
   layer.globalCompositeOperation = 'saturation';
   layer.fillStyle = '#808080';
-  layer.fillRect(0, 0, w, h);
+  layer.fillRect(0, 0, L.w, L.h);
   layer.globalCompositeOperation = 'multiply';
   layer.fillStyle = '#4d4562';
-  layer.fillRect(0, 0, w, h);
+  layer.fillRect(0, 0, L.w, L.h);
   layer.globalCompositeOperation = 'destination-in';
-  drawBodyMaskImage(layer, body, edge.canvas);
+  L.mask(layer);
   layer.globalCompositeOperation = 'source-atop';
-  const bounds = bodyBoundsPx(body, edge);
-  const fade = layer.createLinearGradient(0, bounds.y, 0, bounds.y + bounds.h);
-  fade.addColorStop(0, 'rgba(4,3,9,.62)');
-  fade.addColorStop(1, 'rgba(2,2,6,.84)');
+  const fade = layer.createLinearGradient(0, L.local.y, 0, L.local.y + L.local.h);
+  fade.addColorStop(0, 'rgba(4,3,9,.5)');
+  fade.addColorStop(1, 'rgba(2,2,6,.74)');
   layer.fillStyle = fade;
-  layer.fillRect(0, 0, w, h);
+  layer.fillRect(0, 0, L.w, L.h);
   layer.restore();
   target.globalAlpha = opacity;
-  target.drawImage(layer.canvas, 0, 0);
+  L.place(target);
 }
 
 // ------------------------------------------------------------------ Smoke Body
@@ -669,11 +760,11 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   // The plume: the silhouette dragged upwards and outwards with falling strength, softened.
   const plume = surface('lookSmokePlume', qw, qh);
   plume.clearRect(0, 0, qw, qh);
-  plume.filter = 'blur(' + Math.max(1, unit * .02 * k * range) + 'px)';
+  plume.filter = 'blur(' + Math.max(1, unit * .035 * k * range) + 'px)';
   for (let i = 0; i < 9; i++) {
     const rise = i / 8;
-    plume.globalAlpha = (1 - rise * .8) * .75;
-    plume.drawImage(source.canvas, Math.sin(elapsed * .6 + i) * unit * .012 * k * range, -rise * unit * .2 * k * range,
+    plume.globalAlpha = (1 - rise * .7) * .95;
+    plume.drawImage(source.canvas, Math.sin(elapsed * .6 + i) * unit * .012 * k * range, -rise * unit * .3 * k * range,
       qw * (1 + rise * .06), qh);
   }
   plume.filter = 'none';
@@ -682,7 +773,7 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   cloud.globalCompositeOperation = 'source-over';
   cloud.clearRect(0, 0, qw, qh);
   cloud.imageSmoothingQuality = 'high';
-  const layers = [[1, 1.1, .08, .012, .95], [2, 1.5, .12, -.016, .85], [1, 2.2, .17, .02, .7]];
+  const layers = [[1, .8, .1, .012, 1], [2, 1.1, .15, -.016, 1], [1, 1.6, .2, .02, .9]];
   layers.forEach(([texture, scale, rise, drift, alpha], index) => {
     const tileW = qw * scale;
     const tileH = qw * scale * .5;
@@ -700,91 +791,98 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   cloud.globalCompositeOperation = 'destination-in';
   cloud.globalAlpha = 1;
   cloud.drawImage(plume.canvas, 0, 0);
+  cloud.drawImage(plume.canvas, 0, 0);
   cloud.globalCompositeOperation = 'source-atop';
-  cloud.fillStyle = 'rgba(58,52,78,.55)';
+  cloud.fillStyle = 'rgba(46,40,66,.62)';
   cloud.fillRect(0, 0, qw, qh);
   cloud.globalCompositeOperation = 'destination-out';
-  cloud.globalAlpha = .62;
+  cloud.globalAlpha = .8;
   cloud.drawImage(source.canvas, 0, 0);
   cloud.globalAlpha = 1;
   target.save();
   target.imageSmoothingEnabled = true;
   target.imageSmoothingQuality = 'high';
-  target.globalAlpha = opacity * .92;
+  target.globalAlpha = opacity;
+  target.drawImage(cloud.canvas, 0, 0, w, h);
   target.drawImage(cloud.canvas, 0, 0, w, h);
   target.restore();
 }
 
 // ------------------------------------------------------------------ Statue / Stone
 
-function drawStatue(target, body, surface, edge, elapsed, opacity, geometry) {
-  const { width: w, height: h } = target.canvas;
-  const layer = surface('lookStone');
-  isolateRefinedSubject(layer, body, edge, w, h);
-  const bounds = bodyBoundsPx(body, edge);
+function drawStatue(target, body, surface, edge, elapsed, opacity, geometry, anchors) {
+  const L = bodyCropLayer(surface, 'lookStone', body, edge);
+  const layer = L.ctx;
+  const { w, h, local: bounds } = L;
   const unit = Math.min(w, h);
-  const fit = (canvas, scale = 1) => {
-    const size = bounds.h * scale;
-    layer.drawImage(canvas, bounds.x + bounds.w / 2 - size / 2 * (canvas.width / canvas.height), bounds.y, size * canvas.width / canvas.height, size);
-  };
   layer.save();
   // Marble-grey material with its own detail left in the shading.
   layer.globalCompositeOperation = 'saturation';
   layer.fillStyle = '#808080';
   layer.fillRect(0, 0, w, h);
   layer.globalCompositeOperation = 'multiply';
-  layer.globalAlpha = .6;
+  layer.globalAlpha = .55;
   layer.drawImage(layer.canvas, 0, 0);
   layer.globalAlpha = .3;
   layer.fillStyle = '#ece6da';
   layer.fillRect(0, 0, w, h);
   layer.globalAlpha = 1;
   layer.globalCompositeOperation = 'screen';
-  layer.fillStyle = 'rgb(58,56,52)';
+  layer.fillStyle = 'rgb(112,110,104)';
   layer.fillRect(0, 0, w, h);
   // Baked stone grain, tied to the figure's size.
   const grain = layer.createPattern(stoneTexture(), 'repeat');
-  const scale = Math.max(.6, bounds.h / 420);
-  grain.setTransform(new DOMMatrix().translate(bounds.x, bounds.y).scale(scale));
+  grain.setTransform(new DOMMatrix().translate(bounds.x, bounds.y).scale(Math.max(.6, bounds.h / 420)));
   layer.globalCompositeOperation = 'overlay';
-  layer.globalAlpha = .95;
   layer.fillStyle = grain;
-  layer.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+  layer.fillRect(0, 0, w, h);
+  layer.globalCompositeOperation = 'hard-light';
+  layer.globalAlpha = .4;
+  layer.fillRect(0, 0, w, h);
   layer.globalAlpha = 1;
   // Directional light that drifts slowly: lit upper left, dark lower right.
   const sweep = Math.sin(elapsed * .35) * .22;
   const cx = bounds.x + bounds.w * (.5 - sweep);
   const light = layer.createLinearGradient(cx - bounds.w * .55, bounds.y, cx + bounds.w * .55, bounds.y + bounds.h);
   light.addColorStop(0, 'rgba(255,250,240,.7)');
-  light.addColorStop(.5, 'rgba(128,128,128,.0)');
+  light.addColorStop(.5, 'rgba(128,128,128,0)');
   light.addColorStop(1, 'rgba(0,0,0,.65)');
   layer.globalCompositeOperation = 'soft-light';
   layer.fillStyle = light;
   layer.fillRect(0, 0, w, h);
   layer.globalCompositeOperation = 'multiply';
-  layer.globalAlpha = .55;
+  layer.globalAlpha = .5;
   const shade = layer.createLinearGradient(cx, bounds.y, cx + bounds.w * .6, bounds.y + bounds.h);
   shade.addColorStop(0, 'rgba(255,255,255,1)');
-  shade.addColorStop(1, 'rgba(70,66,76,1)');
+  shade.addColorStop(1, 'rgba(78,74,84,1)');
   layer.fillStyle = shade;
   layer.fillRect(0, 0, w, h);
-  // Cracks.
+  // Cracks, kept off the face.
   layer.globalCompositeOperation = 'source-over';
-  layer.globalAlpha = .85;
-  fit(stoneCracks(), 1.08);
+  layer.globalAlpha = 1;
+  layer.beginPath();
+  layer.rect(0, 0, w, h);
+  if (anchors.head ?? anchors.nose) {
+    const [hx, hy] = anchors.head ?? anchors.nose;
+    layer.arc((hx - L.rect.x) * L.s, (hy - L.rect.y) * L.s, anchors.size * L.s * .3, 0, Math.PI * 2);
+  }
+  layer.clip('evenodd');
+  const cracks = stoneCracks();
+  layer.drawImage(cracks, bounds.x, bounds.y, bounds.w, bounds.h);
   layer.restore();
   // Chiselled edges: a lit rim on the upper left, a shadow rim on the lower right.
-  const rim = surface('lookStoneRim');
-  const reach = Math.max(1.2, unit * .004 * geometry.size);
+  const rim = surface('lookStoneRim', w, h);
+  const reach = Math.max(1.2, unit * .0045 * geometry.size) / L.s;
   const rimPass = (sign, color, composite, alpha) => {
+    rim.setTransform(1, 0, 0, 1, 0, 0);
+    rim.globalCompositeOperation = 'source-over';
     rim.clearRect(0, 0, w, h);
-    drawBodyMaskImage(rim, body, edge.canvas);
+    L.mask(rim);
     rim.globalCompositeOperation = 'destination-out';
-    drawBodyMaskImage(rim, body, edge.canvas, sign * reach, sign * reach);
+    L.mask(rim, sign * reach, sign * reach);
     rim.globalCompositeOperation = 'source-in';
     rim.fillStyle = color;
     rim.fillRect(0, 0, w, h);
-    rim.globalCompositeOperation = 'source-over';
     layer.save();
     layer.globalCompositeOperation = composite;
     layer.globalAlpha = alpha;
@@ -795,10 +893,10 @@ function drawStatue(target, body, surface, edge, elapsed, opacity, geometry) {
   rimPass(-1, '#1a1820', 'multiply', .9);
   layer.save();
   layer.globalCompositeOperation = 'destination-in';
-  drawBodyMaskImage(layer, body, edge.canvas);
+  L.mask(layer);
   layer.restore();
   target.globalAlpha = opacity;
-  target.drawImage(layer.canvas, 0, 0);
+  L.place(target);
 }
 
 // ------------------------------------------------------------------ Shatter Body
@@ -806,8 +904,8 @@ function drawStatue(target, body, surface, edge, elapsed, opacity, geometry) {
 function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry) {
   const { width: w, height: h } = target.canvas;
   const unit = Math.min(w, h);
-  const person = surface('lookPerson');
-  isolateRefinedSubject(person, body, edge, w, h);
+  const L = bodyCropLayer(surface, 'lookPerson', body, edge);
+  const person = L.ctx;
   const bounds = bodyBoundsPx(body, edge);
   const phase = (elapsed / 4.6) % 1;
   const apart = Math.sin(Math.PI * (phase < 0 ? phase + 1 : phase)) ** 1.25 * Math.min(1, opacity);
@@ -838,7 +936,7 @@ function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry
     const turn = shard.jitter;
     const dx = ax * Math.cos(turn) - ay * Math.sin(turn);
     const dy = ax * Math.sin(turn) + ay * Math.cos(turn);
-    const move = apart * unit * .15 * shard.power * geometry.range * (.5 + length / Math.max(bounds.w, bounds.h));
+    const move = apart * unit * .075 * shard.power * geometry.range * (.5 + length / Math.max(bounds.w, bounds.h));
     const minX = Math.min(...px.map(p => p[0]));
     const minY = Math.min(...px.map(p => p[1]));
     const maxX = Math.max(...px.map(p => p[0]));
@@ -853,7 +951,8 @@ function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry
     target.closePath();
     target.save();
     target.clip();
-    target.drawImage(person.canvas, minX, minY, maxX - minX, maxY - minY, minX, minY, maxX - minX, maxY - minY);
+    target.drawImage(person.canvas, (minX - L.rect.x) * L.s, (minY - L.rect.y) * L.s, (maxX - minX) * L.s, (maxY - minY) * L.s,
+      minX, minY, maxX - minX, maxY - minY);
     // Glass: a diagonal sheen that differs per shard, brightening as it turns, and a faint blue tint.
     const dir = shard.tilt + apart * shard.spin * 2;
     const gx = Math.cos(dir) * (maxX - minX) * .6;
@@ -884,7 +983,7 @@ function drawMoodyLook(target, effect, elapsed, opacity, surface, subject, ancho
   if (!edge) return;
   if (effect === 'Dark Angel') drawDarkAngel(target, body, surface, subject, anchors, edge, elapsed, opacity, geometry);
   else if (effect === 'Smoke Body') drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry);
-  else if (effect === 'Statue/Stone') drawStatue(target, body, surface, edge, elapsed, opacity, geometry);
+  else if (effect === 'Statue/Stone') drawStatue(target, body, surface, edge, elapsed, opacity, geometry, anchors);
   else drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry);
 }
 

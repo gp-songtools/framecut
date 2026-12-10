@@ -33,8 +33,8 @@ const retroGrades = {
   Sepia: 'sepia(.8)',
   'Vintage TV': 'grayscale(.9) contrast(1.6) brightness(.89)'
 };
-const outlineEffects = ['Body Neon Outline', 'Electric Edge', 'Saber/Laser Outline', 'Doodle Outline', 'Dashed Line', 'Rainbow Aura', 'Double Outline'];
-const cloneTrailEffects = ['Shadow Clone', 'Ghost Trail', 'Step Print', 'Rainbow Trail'];
+const outlineEffects = ['Body Outline', 'Electric Edge', 'Doodle Outline', 'Rainbow Aura'];
+const cloneTrailEffects = ['Shadow Clone', 'Body Trail'];
 const auraEnergyEffects = ['Energy Aura', 'Fire Aura', 'Electric Aura', 'Angel Halo', 'Laser Eyes',
   'Lightning Hands', 'Ice Breath', 'Electric Shock', 'Wings', 'Spirit Glow'];
 const bodyDistortionEffects = ['Big Head', 'Anime Eyes', 'Bobblehead', 'Pixel Face', 'Emoji Face', 'Glitch Head',
@@ -48,7 +48,7 @@ const bodyEffectControls = {
   offsetY: { label: 'Vertical offset (%)', min: -25, max: 25, step: '.1', initial: 0 },
   range: { label: 'Range (%)', min: 0, max: 250, step: '.1', initial: 100 },
   thickness: { label: 'Outline thickness (%)', min: 10, max: 400, step: '.1', initial: 100 },
-  trailLength: { label: 'Trail length (s)', min: .08, max: 2.5, step: '.01' }
+  trailLength: { label: 'Trail length (s)', min: .08, max: 2.5, step: '.01', initial: .5 }
 };
 const bodyEffectDefaults = { size: 1, dx: 0, dy: 0, range: 1, thickness: 1 };
 
@@ -1382,56 +1382,6 @@ function subjectContours(mask, interpolate = false) {
   return paths;
 }
 
-function drawSubjectOutline(target, name, elapsed, strength, subject) {
-  const { x, y, width, height, bodySource } = subject;
-  const { dx, dy, thickness } = subject.geometry ?? bodyEffectDefaults;
-  const paths = subjectContours(bodySource ? stableBodyOutlineMask(bodySource) : subject.mask, true);
-  const unit = Math.max(1, Math.min(target.canvas.width, target.canvas.height) / 180);
-  const electric = name === 'Electric Edge';
-  const doodle = name === 'Doodle Outline';
-  const double = name === 'Double Outline';
-  const saber = name === 'Saber/Laser Outline';
-  const rainbow = name === 'Rainbow Aura';
-  const pulse = .82 + .18 * Math.sin(elapsed * (saber ? 8 : 4)) ** 2;
-  let color = electric ? '#8aefff' : doodle ? '#fff5b1' : saber ? '#47f49b' : double ? '#f18bff' : '#ff61d6';
-  if (rainbow) {
-    color = target.createLinearGradient(x + dx, y + dy, x + dx + width, y + dy + height);
-    for (let i = 0; i <= 6; i++) color.addColorStop(i / 6, 'hsl(' + (i * 60 + elapsed * 95) % 360 + ',100%,66%)');
-  }
-  target.globalAlpha *= strength * pulse * (bodySource?.pose?.opacity ?? 1);
-  target.lineJoin = 'round';
-  target.lineCap = 'round';
-  if (name === 'Dashed Line' || electric) {
-    target.setLineDash(electric ? [6 * unit, 3 * unit, unit, 2 * unit] : [4 * unit, 3 * unit]);
-    target.lineDashOffset = -elapsed * unit * 18;
-  }
-  const trace = expansion => {
-    target.beginPath();
-    for (const path of paths) {
-      for (const [index, [u, v]] of path.entries()) {
-        const shake = electric ? unit * Math.sin(index * 6.1 + elapsed * 22) : doodle ? unit * Math.sin(index * .55 + elapsed * 6) : 0;
-        const method = index ? 'lineTo' : 'moveTo';
-        const [px, py] = projectBodyPoint(bodySource ?? subject, .5 + (u - .5) * expansion, .5 + (v - .5) * expansion);
-        target[method](px + dx + shake, py + dy - shake * .65);
-      }
-      target.closePath();
-    }
-  };
-  target.strokeStyle = color;
-  target.shadowColor = color instanceof CanvasGradient ? '#a86cfd' : color;
-  target.shadowBlur = unit * pulse * (doodle ? 1 : saber ? 6 : 4) * Math.sqrt(thickness);
-  target.lineWidth = unit * (saber ? 3.7 : 2.35) * thickness;
-  trace(1);
-  target.stroke();
-  if (saber || double || electric) {
-    target.shadowBlur = 0;
-    target.lineWidth = unit * (double ? 1.05 : .8) * thickness;
-    target.strokeStyle = '#fff';
-    if (double) trace(1.045 + .025 * pulse);
-    target.stroke();
-  }
-}
-
 function isolateTrailSubject(output, body, w, h) {
   const { width, height } = output.canvas;
   output.clearRect(0, 0, width, height);
@@ -1455,20 +1405,28 @@ function isolateTrailSubject(output, body, w, h) {
   output.restore();
 }
 
+// Shadow Clone is a static pair; Body Trail is delayed copies of the moving person in one of three styles.
 const trailPresets = {
   'Shadow Clone': { delays: [0, 0], spacing: .105, colors: ['#171327', '#29263a'], opacity: .67 },
-  'Ghost Trail': { delays: [.46, .29, .14], spacing: .025, colors: ['#d0e9ff'], opacity: .41 },
-  'Step Print': { delays: [.57, .38, .19], spacing: .06, colors: [], opacity: .73 },
-  'Rainbow Trail': { delays: [.56, .43, .31, .2, .1], spacing: .033, colors: ['#944dff', '#3e9aff', '#40f7a5', '#ffd358', '#ff577f'], opacity: .65 }
+  'Body Trail': { delays: [1], spacing: 0, colors: [], opacity: 1 }
 };
-const isMotionTrail = effect => Boolean(trailPresets[effect]?.delays[0]);
+const trailStyles = {
+  Ghost: { fractions: [1, .6, .3], colors: ['#e4f1ff'], tint: .55, alphas: [.2, .36, .55], spacing: .02 },
+  Step: { fractions: [1, .66, .33], colors: [], tint: 0, alphas: [.3, .5, .72], spacing: .03 },
+  Rainbow: { fractions: [1, .72, .47, .22], colors: ['#8a4dff', '#2f9bff', '#3ff09f', '#ffc83d'], tint: .75, alphas: [.34, .46, .58, .72], spacing: .02 }
+};
+const isMotionTrail = effect => effect === 'Body Trail';
+function trailStyleOf(options) {
+  return trailStyles[options?.style] ? trailStyles[options.style] : trailStyles.Ghost;
+}
+function trailDelaysFor(style, seconds) {
+  return style.fractions.map(fraction => fraction * seconds);
+}
 const trailSubjectCenters = new WeakMap();
 
 function bodyTrailDelays(clip) {
-  const delays = trailPresets[clip.effect]?.delays;
-  if (!delays?.[0]) return delays;
-  const seconds = bodyEffectValue(clip, 'trailLength');
-  return seconds === delays[0] ? delays : delays.map(delay => delay * seconds / delays[0]);
+  if (!isMotionTrail(clip.effect)) return trailPresets[clip.effect]?.delays;
+  return trailDelaysFor(trailStyleOf(presetOptions(clip, 'effect', clip.effect)), bodyEffectValue(clip, 'trailLength'));
 }
 
 function trailSubjectCenter(mask) {
@@ -1484,51 +1442,62 @@ function trailSubjectCenter(mask) {
   return center;
 }
 
-function drawBodyTrail(target, name, elapsed, strength, surface, subject) {
+function drawBodyTrail(target, name, elapsed, strength, surface, subject, options) {
   const { width: w, height: h } = target.canvas;
   const body = subject.bodySource;
   if (!body || (body.media.readyState ?? 2) < 2 || body.pose?.opacity === 0) return;
-  const scale = Math.min(1, 480 / Math.max(w, h));
+  const scale = Math.min(1, 720 / Math.max(w, h));
   const current = surface('bodyTrailCurrent', Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+  const motion = isMotionTrail(name);
+  const style = motion ? trailStyleOf(options) : null;
   const preset = trailPresets[name];
   const { dx, dy, size, range } = subject.geometry ?? bodyEffectDefaults;
-  const staticPair = preset.delays[0] === 0;
+  const delays = motion ? (subject.trailDelays ?? trailDelaysFor(style, .5)) : preset.delays;
+  const staticPair = !motion;
   if (staticPair || !body.visual) isolateTrailSubject(current, body, w, h);
-  const tinted = preset.colors.length ? surface('bodyTrailTint') : null;
-  for (const [index, delay] of (subject.trailDelays ?? preset.delays).entries()) {
-    let pose = body.pose;
-    let matte = body.mask;
-    if (!staticPair && body.visual) {
-      const sample = bodyTrailFrame(body, delay);
-      if (!sample) continue;
-      if (pose) pose = overlayPose(body.visual, sample.at, target.canvas);
-      isolateTrailSubject(current, { ...body, media: sample.image, mask: sample.mask, pose }, w, h);
-      matte = sample.mask ?? sample.image;
+  const colors = motion ? style.colors : preset.colors;
+  const tinted = colors.length ? surface('bodyTrailTint') : null;
+  // Copies sit behind the live person so they never muddy it; the oldest is the faintest.
+  const paint = layer => {
+    for (const [index, delay] of delays.entries()) {
+      let pose = body.pose;
+      let matte = body.mask;
+      if (!staticPair && body.visual) {
+        const sample = bodyTrailFrame(body, delay);
+        if (!sample) continue;
+        if (pose) pose = overlayPose(body.visual, sample.at, target.canvas);
+        isolateTrailSubject(current, { ...body, media: sample.image, mask: sample.mask, pose }, w, h);
+        matte = sample.mask ?? sample.image;
+      }
+      let image = current.canvas;
+      if (tinted) {
+        tinted.clearRect(0, 0, w, h);
+        tinted.save();
+        tinted.drawImage(image, 0, 0, w, h);
+        tinted.globalCompositeOperation = 'source-atop';
+        tinted.globalAlpha = staticPair ? .92 : style.tint;
+        tinted.fillStyle = colors[index % colors.length];
+        tinted.fillRect(0, 0, w, h);
+        tinted.restore();
+        image = tinted.canvas;
+      }
+      // Real motion already separates the copies; a still (or the static pair) is spread sideways instead.
+      const still = staticPair || !body.visual || !bodyTrailFrame(body, delay)?.mask;
+      const distance = staticPair ? (index ? 1 : -1) * (.94 + .12 * Math.sin(elapsed * 3))
+        : still ? (delays.length - index) * (.83 + .17 * Math.cos(elapsed * 4)) : 0;
+      const offset = w * (staticPair ? preset.spacing : style.spacing) * distance;
+      layer.save();
+      layer.globalAlpha = strength * (pose?.opacity ?? 1) * (staticPair ? preset.opacity : style.alphas[index]);
+      const zoom = staticPair ? .91 : 1;
+      layer.translate(w / 2 + offset * range + dx, -h * Math.abs(distance) * .011 * range + dy);
+      const [cx, cy] = size === 1 ? [0, 0] : projectBodyPoint({ ...body, pose }, ...trailSubjectCenter(matte));
+      layer.drawImage(image, zoom * (-w / 2 + cx * (1 - size)), zoom * cy * (1 - size), w * zoom * size, h * zoom * size);
+      layer.restore();
     }
-    let image = current.canvas;
-    if (tinted) {
-      tinted.clearRect(0, 0, w, h);
-      tinted.save();
-      tinted.drawImage(image, 0, 0, w, h);
-      tinted.globalCompositeOperation = 'source-atop';
-      tinted.globalAlpha = name === 'Shadow Clone' ? .92 : .63;
-      tinted.fillStyle = preset.colors[index % preset.colors.length];
-      tinted.fillRect(0, 0, w, h);
-      tinted.restore();
-      image = tinted.canvas;
-    }
-    const distance = staticPair ? (index ? 1 : -1) * (.94 + .12 * Math.sin(elapsed * 3))
-      : (preset.delays.length - index) * (body.visual ? .42 : 1) * (.83 + .17 * Math.cos(elapsed * 4));
-    const offset = w * preset.spacing * distance * strength;
-    target.save();
-    target.globalAlpha = strength * (pose?.opacity ?? 1) * preset.opacity *
-      (staticPair ? 1 : .42 + .58 * (index + 1) / preset.delays.length);
-    const zoom = staticPair ? .91 : 1;
-    target.translate(w / 2 + offset * range + dx, -h * Math.abs(distance) * .011 * strength * range + dy);
-    const [cx, cy] = size === 1 ? [0, 0] : projectBodyPoint({ ...body, pose }, ...trailSubjectCenter(matte));
-    target.drawImage(image, zoom * (-w / 2 + cx * (1 - size)), zoom * cy * (1 - size), w * zoom * size, h * zoom * size);
-    target.restore();
-  }
+  };
+  // The live matte when there is one; for footage the nearest cached frame's own cut-out serves as the matte.
+  const matte = body.mask ? refinedBodyMask(body)?.canvas : bodyTrailFrame(body, 0)?.image;
+  paintBehindBody(target, subject, paint, matte);
 }
 
 function bodyEffectAnchors(body, detailKind) {
@@ -1947,65 +1916,6 @@ function drawBodyEnergy(target, effect, elapsed, strength, subject) {
   }
 }
 
-function drawDarkAngel(target, { shoulder, left, right, angle, size }, elapsed, strength, geometry) {
-  target.globalAlpha = strength;
-  for (const [direction, anchor] of [[-1, left ?? shoulder], [1, right ?? shoulder]]) {
-    target.save();
-    target.translate(...offsetBodyAnchor(anchor, geometry));
-    target.rotate(angle + direction * Math.sin(elapsed * 3.6) * .16);
-    target.scale(direction * size * geometry.size * geometry.range, size * geometry.size);
-    const membrane = target.createLinearGradient(0, 0, 1.42, -.72);
-    membrane.addColorStop(0, '#0a0814');
-    membrane.addColorStop(.67, '#2c183b');
-    membrane.addColorStop(1, '#151123ef');
-    target.fillStyle = membrane;
-    target.strokeStyle = '#8a456f';
-    target.lineWidth = .022;
-    target.beginPath();
-    target.moveTo(0, .06);
-    target.quadraticCurveTo(.28, -.71, 1.37, -.92);
-    target.quadraticCurveTo(1.06, -.61, 1.43, -.04);
-    target.quadraticCurveTo(1.02, -.24, 1.02, .32);
-    target.quadraticCurveTo(.71, .03, .67, .46);
-    target.quadraticCurveTo(.34, .21, 0, .24);
-    target.closePath();
-    target.fill();
-    target.stroke();
-    target.restore();
-  }
-}
-
-function drawShatteredSubject(target, image, torso, elapsed, strength, range) {
-  const { width: w, height: h } = target.canvas;
-  const pulse = .26 + .74 * Math.sin(elapsed * 2.4) ** 2;
-  const cols = 7, rows = 6;
-  const dx = w / cols, dy = h / rows;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const left = x * dx, top = y * dy;
-      for (let side = 0; side < 2; side++) {
-        const seed = (y * cols + x) * 97 + side * 19;
-        const cx = left + dx * (side ? .32 : .68);
-        const cy = top + dy * (side ? .68 : .32);
-        const spread = (.14 + glitchNoise(seed) * .35) * strength * pulse * range;
-        target.save();
-        target.globalAlpha = strength * (.5 + glitchNoise(seed + 7) * .37);
-        target.translate(cx + (cx - torso[0]) * spread, cy + (cy - torso[1]) * spread - dy * pulse * .22 * strength * range);
-        target.rotate((glitchNoise(seed + 47) - .5) * spread * Math.PI);
-        target.translate(-cx, -cy);
-        target.beginPath();
-        target.moveTo(left, top);
-        target.lineTo(side ? left : left + dx, side ? top + dy : top);
-        target.lineTo(left + dx, top + dy);
-        target.closePath();
-        target.clip();
-        target.drawImage(image, left, top, dx, dy, left, top, dx, dy);
-        target.restore();
-      }
-    }
-  }
-}
-
 // Opaque black cut-out with a pulsing coloured rim light along the mask edge and an optional darkened background.
 function drawShadowSilhouette(target, layer, surface, w, h, elapsed, opacity, options) {
   const unit = Math.min(w, h);
@@ -2072,51 +1982,15 @@ function drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject
     }
     return;
   }
+  if (effect !== 'Shadow Silhouette') {
+    drawMoodyLook(target, effect, elapsed, opacity, surface, subject, anchors, geometry);
+    return;
+  }
   const { width: w, height: h } = target.canvas;
   const layer = surface('moodySubject');
   isolateTrailSubject(layer, body, w, h);
-  if (effect === 'Shatter Body') {
-    drawShatteredSubject(target, layer.canvas, torso, elapsed, opacity, geometry.range);
-    return;
-  }
   target.globalAlpha = opacity;
-  if (effect === 'Statue/Stone') {
-    target.filter = 'grayscale(1) contrast(1.46) brightness(1.11)';
-    target.drawImage(layer.canvas, 0, 0);
-    target.filter = 'none';
-    layer.save();
-    layer.globalCompositeOperation = 'source-in';
-    layer.fillStyle = '#adbac5';
-    layer.fillRect(0, 0, w, h);
-    layer.restore();
-    target.globalAlpha = opacity * .22;
-    target.drawImage(layer.canvas, 0, 0);
-    return;
-  }
-  if (effect === 'Shadow Silhouette') {
-    drawShadowSilhouette(target, layer, surface, w, h, elapsed, opacity, options);
-    return;
-  }
-  layer.save();
-  layer.globalCompositeOperation = 'source-in';
-  layer.fillStyle = effect === 'Smoke Body' ? '#433e52' : '#0c0b16';
-  layer.fillRect(0, 0, w, h);
-  layer.restore();
-  target.globalAlpha = opacity * (effect === 'Dark Angel' ? .44 : effect === 'Smoke Body' ? .53 : .94);
-  target.drawImage(layer.canvas, 0, 0);
-  if (effect === 'Dark Angel') {
-    paintBehindBody(target, subject, layer => drawDarkAngel(layer, anchors, elapsed, opacity, geometry));
-  } else if (effect === 'Smoke Body') {
-    const [cx, cy] = offsetBodyAnchor(torso, geometry);
-    const reach = size * geometry.range;
-    for (let i = 0; i < 16; i++) {
-      const phase = (i * .618 + elapsed * .53) % 1;
-      const x = cx + Math.sin(i * 3.7 + phase * 4) * reach * (.18 + phase * .65);
-      const y = cy + reach * (.58 - phase * 1.77);
-      target.globalAlpha = opacity * Math.sin(phase * Math.PI) * .47;
-      paintRadialLight(target, x, y, size * geometry.size * (.13 + phase * .37), i % 2 ? '#818196' : '#38354c');
-    }
-  }
+  drawShadowSilhouette(target, layer, surface, w, h, elapsed, opacity, options);
 }
 
 function drawLayerEffect(target, clip, elapsed, subject, beat, bounds) {
@@ -2220,7 +2094,9 @@ function effectSettings(clip) {
     row.append(select);
     fields.push(row);
   }
-  const adjustments = videoEffectSettings(clip, clip.effect === 'Shadow Silhouette' ? ['rimHue', 'rimWidth', 'rimPulse', 'dim'] : undefined);
+  const adjustments = videoEffectSettings(clip, bodyPresetFields[clip.effect]);
+  const style = bodyStyleField(clip);
+  if (style) fields.push(style);
   if (adjustments) fields.push(adjustments);
   fields.push(effectIntensityField(clip));
   return fields;

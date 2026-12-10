@@ -29,7 +29,7 @@ test('every preset name is used by one preset only', () => {
 
 test('the Video effects neon outline shows as Neon Outline and the body one has its own name', () => {
   assert.equal(get('effectPresetLabel(videoNeonOutline)'), 'Neon Outline');
-  assert.ok(catalog.families['Body effects'].includes('Body Neon Outline'));
+  assert.ok(catalog.families['Body effects'].includes('Body Outline'));
   assert.ok(!catalog.families['Body effects'].includes('Neon Outline'));
 });
 
@@ -124,4 +124,15 @@ test('Oblique Blur becomes Motion Blur at 45 degrees', () => {
   const { clip } = migrate({ id: 'a', track: 'visual', effect: 'Oblique Blur' });
   assert.equal(clip.effect, 'Motion Blur');
   assert.deepEqual(clip.presetOptions.effect, { 'Motion Blur': { angle: 45 } });
+});
+
+test('outline and trail look-alikes map to one effect with a Style', () => {
+  const style = (old, name, options) => assert.deepEqual(legacy.effect[old], { name, options });
+  style('Double Outline', 'Body Outline', { style: 'Double', outlineHue: 293 });
+  style('Dashed Line', 'Body Outline', { style: 'Dashed' });
+  style('Saber/Laser Outline', 'Body Outline', { style: 'Saber', outlineHue: 145 });
+  style('Body Neon Outline', 'Body Outline', { style: 'Neon' });
+  style('Ghost Trail', 'Body Trail', { style: 'Ghost' });
+  style('Step Print', 'Body Trail', { style: 'Step' });
+  style('Rainbow Trail', 'Body Trail', { style: 'Rainbow' });
 });

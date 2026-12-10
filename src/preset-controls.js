@@ -12,6 +12,8 @@ const presetControls = {
   rimWidth: percentControl('Rim width (%)', 10, 300),
   rimPulse: percentControl('Rim pulse (%)', 0, 100, 40),
   dim: percentControl('Dim background (%)', 0, 100, 35),
+  outlineHue: { label: 'Colour (hue °)', min: 0, max: 360, initial: 320, step: '1' },
+  glowHue: { label: 'Glow colour (hue °)', min: 0, max: 360, initial: 45, step: '1' },
   fade: percentControl('Fade (%)', 0, 100, 0),
   movement: percentControl('Motion amount (%)', 10, 175),
   shift: percentControl('Displacement (%)'),

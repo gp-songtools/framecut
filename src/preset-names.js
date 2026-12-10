@@ -10,7 +10,7 @@ const LEGACY_PRESET_NAMES = (() => {
   const effect = {
     'Vibration Flash': 'Flash Vibration',
     'Film Scratch': 'Film Scratches',
-    Afterimage: 'Ghost Trail',
+    Afterimage: { name: 'Body Trail', options: { style: 'Ghost' } },
     'Big Eyes': 'Anime Eyes',
     'Black flash': { name: 'Black and White Flash', options: { tone: 0 } },
     'White flash': { name: 'Black and White Flash', options: { tone: 100 } },
@@ -18,7 +18,15 @@ const LEGACY_PRESET_NAMES = (() => {
     // A pre-merge 'Motion Blur' (horizontal) cannot be told apart from a current one, so it opens at the default 45 degrees.
     'Oblique Blur': { name: 'Motion Blur', options: { angle: 45 } },
     'Split Clone': 'Shadow Clone',
-    'Neon Outline': 'Body Neon Outline',
+    'Neon Outline': { name: 'Body Outline', options: { style: 'Neon' } },
+    // Outline and trail look-alikes became Styles of one effect each (the old Saber and Double colours carry over).
+    'Body Neon Outline': { name: 'Body Outline', options: { style: 'Neon' } },
+    'Double Outline': { name: 'Body Outline', options: { style: 'Double', outlineHue: 293 } },
+    'Dashed Line': { name: 'Body Outline', options: { style: 'Dashed' } },
+    'Saber/Laser Outline': { name: 'Body Outline', options: { style: 'Saber', outlineHue: 145 } },
+    'Ghost Trail': { name: 'Body Trail', options: { style: 'Ghost' } },
+    'Step Print': { name: 'Body Trail', options: { style: 'Step' } },
+    'Rainbow Trail': { name: 'Body Trail', options: { style: 'Rainbow' } },
     // Soft Glow became Bloom's Softness setting; Neon Edge is Neon Outline with the image left undarkened.
     'Soft Glow': { name: 'Bloom', options: { softness: 100 } },
     'Neon Edge': { name: 'Neon Outline (Video)', options: { darken: 0 } }

@@ -339,12 +339,17 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
     return;
   }
   if (cloneTrailEffects.includes(effect)) {
-    drawBodyTrail(target, effect, elapsed, strength, surface, subject);
+    drawBodyTrail(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
   if (outlineEffects.includes(effect)) {
-    drawSubjectOutline(target, effect, elapsed, strength, subject);
+    drawSubjectOutline(target, effect, elapsed, strength, subject, options);
+    target.restore();
+    return;
+  }
+  if (effect === 'Body Effects' || effect === 'Magic Brush') {
+    drawSubjectLook(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
