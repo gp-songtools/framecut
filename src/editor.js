@@ -2366,31 +2366,8 @@ function drawMotionTransition(type, progress, context, layer) {
     } else if (family === 'Slide') {
       context.drawImage(context.canvas, travelX, travelY);
       context.drawImage(layer, incomingX, incomingY);
-    } else {
-      const trail = Math.sin(Math.PI * progress);
-      for (let i = 3; i >= 1; i--) {
-        context.globalAlpha = trail * (4 - i) * .09;
-        context.drawImage(layer, incomingX + x * w * .028 * i, incomingY + y * h * .028 * i);
-      }
-      context.globalAlpha = 1;
-      context.drawImage(layer, incomingX, incomingY);
     }
-    return;
   }
-
-  if (family === 'Whirl') {
-    context.globalAlpha = p;
-    drawSwirl(context, layer, Math.sin(Math.PI * p) * 2.8);
-    return;
-  }
-
-  const spin = family === 'Spin';
-  const scale = spin ? .55 + .45 * p : direction === 'Through' ? .55 + .45 * p : 1.65 - .65 * p;
-  context.globalAlpha = p;
-  context.translate(w / 2, h / 2);
-  if (spin) context.rotate((direction === 'Clockwise' ? 1 : -1) * p * Math.PI * 2);
-  context.scale(scale, scale);
-  context.drawImage(layer, -w / 2, -h / 2);
 }
 
 function captureTransitionFrame(canvas) {
@@ -2406,38 +2383,6 @@ function captureTransitionFrame(canvas) {
   buffer.clearRect(0, 0, canvas.width, canvas.height);
   buffer.drawImage(canvas, 0, 0);
   return buffer.canvas;
-}
-
-function drawCameraTransition(type, progress, context, incoming) {
-  const { width: w, height: h } = context.canvas;
-  const outgoing = captureTransitionFrame(context.canvas);
-  const pulse = Math.sin(progress * Math.PI);
-  if (type === 'Shaky Inhale') {
-    const zoom = pulse * .17;
-    const x = Math.sin(progress * 83) * w * pulse * .027;
-    const y = Math.cos(progress * 109) * h * pulse * .023;
-    const blend = progress * progress * (3 - 2 * progress);
-    context.drawImage(outgoing, -w * zoom + x, -h * zoom + y, w * (1 + 2 * zoom), h * (1 + 2 * zoom));
-    context.globalAlpha = blend;
-    context.drawImage(incoming, -w * zoom - x, -h * zoom - y, w * (1 + 2 * zoom), h * (1 + 2 * zoom));
-    return;
-  }
-
-  const vertical = type === 'Vertical Blur';
-  const blend = vertical ? progress : progress ** 1.35;
-  context.globalAlpha = blend;
-  context.drawImage(incoming, 0, 0);
-  for (let i = 1; i <= 5; i++) {
-    const dx = vertical ? 0 : w * pulse * i * .009;
-    const dy = h * pulse * i * (vertical ? .025 : .004);
-    const padX = dx + w * pulse * .012;
-    const padY = dy + h * pulse * .012;
-    const alpha = pulse * .16 * (6 - i) / 5;
-    context.globalAlpha = alpha * (1 - blend);
-    context.drawImage(outgoing, -padX - dx, -padY + dy, w + 2 * padX, h + 2 * padY);
-    context.globalAlpha = alpha * blend;
-    context.drawImage(incoming, -padX + dx, -padY - dy, w + 2 * padX, h + 2 * padY);
-  }
 }
 
 function drawCubeTransition(context, incoming, progress) {
@@ -2511,29 +2456,7 @@ function drawRevealTransition(type, progress, context, incomingContext) {
   }
 }
 
-function drawRhythmTransition(type, progress, context, incoming, beat) {
-  const { width: w, height: h } = context.canvas;
-  const outgoing = captureTransitionFrame(context.canvas);
-  const pulse = type === 'Beat Sync'
-    ? Math.max(0, 1 - Math.abs(progress - beat) / .18) * Math.sin(Math.PI * progress)
-    : Math.sin(Math.PI * progress) ** 2;
-  const blend = type === 'Beat Sync'
-    ? clamp(.5 + (progress - beat) / .24, 0, 1)
-    : clamp((progress - .35) / .65, 0, 1) ** 1.4;
-  const zoom = pulse * (type === 'Beat Sync' ? .09 : .14);
-  const scale = 1 + 2 * zoom;
-  context.drawImage(outgoing, -w * zoom, -h * zoom, w * scale, h * scale);
-  context.globalAlpha = blend;
-  context.drawImage(incoming, -w * zoom, -h * zoom, w * scale, h * scale);
-  if (type === 'Beat Sync') {
-    context.globalAlpha = pulse * .19;
-    context.fillStyle = '#ddedff';
-    context.fillRect(0, 0, w, h);
-  }
-}
-
 function drawTransition(type, progress, context, transitionContext, { beat = .62, suggestion = 'Cross Dissolve' } = {}) {
-  const { width: w, height: h } = context.canvas;
   const transitionLayer = transitionContext.canvas;
   if (progress <= 0) return;
   if (progress >= 1) {
@@ -2542,45 +2465,17 @@ function drawTransition(type, progress, context, transitionContext, { beat = .62
   }
   if (type === 'AI-assisted') type = suggestion;
   context.save();
-  if (type === 'Speed Ramp' || type === 'Beat Sync') {
-    drawRhythmTransition(type, progress, context, transitionLayer, beat);
+  if (usesFxTransition(type)) {
+    drawFxTransition(type, progress, context, transitionContext, { beat });
   } else if (motionPresets.includes(type)) {
     drawMotionTransition(type, progress, context, transitionLayer);
-  } else if (cameraPresets.includes(type)) {
-    drawCameraTransition(type, progress, context, transitionLayer);
   } else if (revealPresets.includes(type)) {
     drawRevealTransition(type, progress, context, transitionContext);
-  } else if (type === 'RGB Split Cut') {
-    context.globalAlpha = progress;
-    context.drawImage(transitionLayer, 0, 0);
-    context.globalAlpha = 1;
-    drawAnimatedEffect(context, 'RGB Split', progress, Math.sin(progress * Math.PI));
-  } else if (type === 'Flicker Cut') {
-    const pulse = Math.sin(progress * Math.PI);
-    context.globalAlpha = clamp(progress + Math.sin(progress * Math.PI * 6) * pulse * .32, 0, 1);
-    context.drawImage(transitionLayer, 0, 0);
-    const exposureDip = (.5 + .5 * Math.cos((progress - .25) * Math.PI * 4)) ** 6;
-    context.globalAlpha = .34 * pulse * exposureDip;
-    context.fillStyle = '#111820';
-    context.fillRect(0, 0, w, h);
   } else if (type === 'Cross Dissolve') {
     context.globalAlpha = progress;
     context.drawImage(transitionLayer, 0, 0);
-  } else if (type === 'Luma Wipe') {
-    const { width, height } = lumaMask;
-    lumaContext.clearRect(0, 0, width, height);
-    lumaContext.drawImage(context.canvas, 0, 0, width, height);
-    const mask = lumaContext.getImageData(0, 0, width, height);
-    for (let i = 0; i < mask.data.length; i += 4) {
-      const luma = (mask.data[i] * .2126 + mask.data[i + 1] * .7152 + mask.data[i + 2] * .0722) / 255;
-      mask.data[i + 3] = 255 * clamp((progress * 1.16 - (1 - luma)) / .16, 0, 1);
-    }
-    lumaContext.putImageData(mask, 0, 0);
-    transitionContext.globalCompositeOperation = 'destination-in';
-    transitionContext.drawImage(lumaMask, 0, 0, w, h);
-    transitionContext.globalCompositeOperation = 'source-over';
-    context.drawImage(transitionLayer, 0, 0);
   } else if (type === 'Page Curl') {
+    const { width: w, height: h } = context.canvas;
     const fold = Math.sin(progress * Math.PI) * w * .16;
     const x = w * (1 - progress);
     context.beginPath();
@@ -2603,25 +2498,6 @@ function drawTransition(type, progress, context, transitionContext, { beat = .62
     context.quadraticCurveTo(x + fold * .8, h * .72, x + fold, 0);
     context.closePath();
     context.fill();
-  } else if (type === 'RGB Glitch') {
-    const pulse = Math.sin(progress * Math.PI);
-    context.globalAlpha = progress;
-    context.drawImage(transitionLayer, 0, 0);
-    const band = Math.ceil(h / 15);
-    const phase = Math.floor(progress * 23);
-    for (let i = 0; i < 15; i++) {
-      const shift = Math.round(Math.sin(i * 5.7 + phase * 2.4) * w * .055 * pulse);
-      const y = i * band;
-      const rows = Math.min(band, h - y);
-      if (rows <= 0) break;
-      context.globalAlpha = pulse * .85;
-      context.drawImage(transitionLayer, 0, y, w, rows, shift, y, w, rows);
-      context.globalAlpha = pulse * .35;
-      context.globalCompositeOperation = 'screen';
-      context.fillStyle = ['#ff0937', '#00ff90', '#2347ff'][(i + phase) % 3];
-      context.fillRect(0, y + Math.floor(rows * .3), w, Math.max(1, Math.floor(rows * .18)));
-      context.globalCompositeOperation = 'source-over';
-    }
   }
   context.restore();
 }
