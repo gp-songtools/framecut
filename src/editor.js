@@ -4224,6 +4224,7 @@ $('lanes').onclick = event => {
 connectTimelineRange();
 connectPanelResize();
 connectTimelineHScroll();
+connectTimelineStickyRuler();
 connectTimelineEdit();
 connectShortcuts();
 connectEditMenu();
