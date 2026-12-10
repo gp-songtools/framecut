@@ -3,3 +3,5 @@
 
 .claude/handoff/
 /.impeccable/
+/src/*.py
+/help.html

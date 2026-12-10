@@ -21,16 +21,19 @@ function projectBodyPoint({ x, y, width, height, pose }, u, v) {
   return [pose.x + dx, pose.y + dy];
 }
 
-function paintBehindBody(target, subject, paint) {
+function paintBehindBody(target, subject, paint, maskOverride) {
   const layer = bodyCompositeLayer(target.canvas, 'behindBody');
   layer.save();
   paint(layer);
   layer.restore();
   layer.save();
   layer.globalCompositeOperation = 'destination-out';
-  const { mask, x, y, width, height } = subject.bodySource ?? subject;
+  const { mask: rawMask, x, y, width, height } = subject.bodySource ?? subject;
+  const mask = maskOverride ?? rawMask;
   const pose = subject.bodySource?.pose;
-  if (pose) {
+  if (!mask) {
+    // no matte yet: leave the copies as they are
+  } else if (pose) {
     layer.translate(pose.x, pose.y);
     layer.rotate(pose.angle);
     layer.scale(pose.scale, pose.scale);
@@ -190,7 +193,7 @@ async function indexTrailFrames(bank, entries, canceled) {
       entry.image = null;
       if (!mask) continue;
       const image = document.createElement('canvas');
-      const scale = Math.min(1, 240 / Math.max(media.videoWidth, media.videoHeight));
+      const scale = Math.min(1, 400 / Math.max(media.videoWidth, media.videoHeight));
       image.width = Math.max(1, Math.round(media.videoWidth * scale));
       image.height = Math.max(1, Math.round(media.videoHeight * scale));
       const layer = image.getContext('2d');

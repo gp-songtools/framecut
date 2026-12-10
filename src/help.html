@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framecut Guide</title>
+<meta name="description" content="A step-by-step guide to Framecut, the browser video editor: import, cut, text, effects, audio, export, projects, and making a music video with GP Producer and the song spec.">
+<meta name="theme-color" content="#0B1120" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EEF2F7" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F0F23'/%3E%3Crect x='6.5' y='6.5' width='19' height='19' rx='2.5' fill='none' stroke='%2338BDF8' stroke-width='3'/%3E%3Cpath d='M13 11.5v9l7-4.5z' fill='%2338BDF8'/%3E%3C/svg%3E">
+<style>
+/* BUNDLED_UI_FONT_FACES */
+/* Tokens from design-system/framecut/MASTER.md (same values as the app). */
+:root{
+--font-body:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",sans-serif;
+--font-head:"Space Grotesk","Atkinson Hyperlegible Next",system-ui,sans-serif;
+--r-sm:6px;--r-md:10px;--r-lg:14px;
+color-scheme:dark;--bg:#0B1120;--panel:#111827;--panel-2:#172033;--raised:#1F2A40;--line:#26324A;--line-ctl:#71809A;--ink:#F1F5F9;--muted:#A7B3C6;--accent:#38BDF8;--on-accent:#0B1120;--ring:#38BDF8;--warn:#FBBF24;
+}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#EEF2F7;--panel:#FFFFFF;--panel-2:#F6F8FB;--raised:#E6EBF2;--line:#D5DCE6;--line-ctl:#6B7A90;--ink:#0B1120;--muted:#475569;--accent:#0369A1;--on-accent:#FFFFFF;--ring:#0369A1;--warn:#92400E}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.65 var(--font-body);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:2px}
+.skip{position:absolute;left:8px;top:8px;padding:6px 12px;background:var(--accent);color:var(--on-accent);border-radius:var(--r-sm);font-weight:700;transform:translateY(-200%);z-index:10}
+.skip:focus{transform:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;max-width:56rem;margin:0 auto;padding:14px 16px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.25rem/1 var(--font-head);letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.brand svg{width:32px;height:32px;flex:none}
+.open-app{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:var(--r-sm);background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none}
+.open-app:hover{color:var(--on-accent);filter:brightness(1.1)}
+main{max-width:56rem;margin:0 auto;padding:8px 16px 48px}
+h1,h2,h3{font-family:var(--font-head);letter-spacing:-.01em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(1.75rem,5vw,2.25rem);margin:16px 0 8px}
+h2{font-size:1.5rem;margin:48px 0 12px;padding-top:24px;border-top:1px solid var(--line)}
+h3{font-size:1.1875rem;margin:28px 0 8px}
+.lede{font-size:1.125rem;color:var(--muted);margin:0 0 20px}
+p,li{max-width:46rem}
+ul,ol{padding-left:1.4rem}
+li{margin:4px 0}
+b,strong{font-weight:700}
+.toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:4px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px;margin:20px 0}
+.toc strong{grid-column:1/-1;font-family:var(--font-head)}
+.toc a{display:block;padding:6px 0;min-height:32px}
+kbd,.btn{display:inline-block;padding:1px 7px;border:1px solid var(--line-ctl);border-bottom-width:2px;border-radius:var(--r-sm);background:var(--raised);font:700 .875rem/1.5 var(--font-body);white-space:nowrap}
+.btn{border-color:var(--line);border-bottom-width:1px}
+code{font:inherit;font-weight:700;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+figure{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:10px;max-width:100%}
+figure img{display:block;max-width:100%;height:auto;border-radius:var(--r-sm);border:1px solid var(--line)}
+figure.narrow img{max-width:min(100%,800px)}
+figcaption{font-size:.9375rem;color:var(--muted);margin-top:8px}
+figcaption ol{margin:6px 0 0;padding-left:1.6rem}
+.note,.tip,.warn{border-left:4px solid var(--accent);background:var(--panel-2);border-radius:0 var(--r-sm) var(--r-sm) 0;padding:10px 14px;margin:16px 0;max-width:46rem}
+.warn{border-left-color:var(--warn)}
+.table-wrap{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;min-width:100%;font-size:.9375rem}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--panel-2)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0;padding:0;list-style:none}
+.flow li{margin:0;padding:6px 12px;border:1px solid var(--line-ctl);border-radius:var(--r-sm);background:var(--panel);font-weight:700;font-size:.9375rem}
+.flow li+li::before{content:"\2192";margin-right:10px;color:var(--muted);font-weight:400}
+.flow li{display:inline-flex}
+footer{max-width:56rem;margin:0 auto;padding:20px 16px 40px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--muted);font-size:.9375rem}
+footer a{min-height:32px;display:inline-flex;align-items:center}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:480px){h2{font-size:1.3125rem}.toc{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+<a class="brand" href="index.html" title="Back to the Framecut editor"><svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0F0F23"/><rect x="6.5" y="6.5" width="19" height="19" rx="2.5" fill="none" stroke="#38BDF8" stroke-width="3"/><path d="M13 11.5v9l7-4.5z" fill="#38BDF8"/></svg>Framecut Guide</a>
+<a class="open-app" href="index.html">Open the editor</a>
+</header>
+<main id="main">
+<h1>Framecut Guide</h1>
+<p class="lede">Framecut is a video editor that runs in your browser and works offline. This guide takes you from your first import to a finished export, then shows how to build a music video with GP Producer and the song spec. Button names below are the exact labels in the app.</p>
+
+<nav class="toc" aria-label="Contents">
+<strong>Contents</strong>
+<a href="#start">Quick start</a>
+<a href="#timeline">Timeline editing</a>
+<a href="#effects">Effects, animations and transitions</a>
+<a href="#text">Text and lyrics</a>
+<a href="#audio">Audio</a>
+<a href="#stickers">Stickers and visualizers</a>
+<a href="#export">Export</a>
+<a href="#projects">Projects, autosave and shortcuts</a>
+<a href="#producer">Make a music video with GP Producer</a>
+<a href="#privacy">Privacy</a>
+</nav>
+
+<h2 id="start">Quick start</h2>
+<figure>
+<img src="help/img/overview.webp" width="1280" height="1000" alt="The Framecut editor with a project open: the Media column on the left, the Preview in the middle, the Inspector on the right and the timeline underneath, each marked with a number.">
+<figcaption>The editor.
+<ol>
+<li><b>Media</b>: your imported files, plus the Stickers, Effects, Animations and Transitions tabs.</li>
+<li><b>Preview</b>: play, jump to the start or end, and pick the aspect ratio (16:9, 9:16 or 1:1).</li>
+<li><b>Inspector</b>: the settings of the selected clip.</li>
+<li>The timeline toolbar.</li>
+<li>The timeline: Text, Overlay, Effects, Video and Audio lanes.</li>
+<li><b>Export</b>.</li>
+</ol></figcaption>
+</figure>
+
+<ol>
+<li><b>Import media.</b> On the Media tab press <span class="btn">Import media</span> and choose video, image or audio files. They are added to the timeline for you: video and images go end to end on the Video track, audio goes on the Audio track. Pressing an item in the Media list adds it again. The trash button on an item removes it from Media.</li>
+<li><b>Play.</b> Press the play button or <kbd>Space</kbd>. Go to start and Go to end are on either side of it. Click the ruler or drag the playhead to move through the project.</li>
+<li><b>Trim and split.</b> Drag the left or right edge of a clip to trim it. Put the playhead where you want a cut and press <span class="btn">Split</span> (or <kbd>S</kbd>). Select a clip and press <span class="btn">Delete</span> to remove it.</li>
+<li><b>Add text.</b> Press <span class="btn">Text</span> in the timeline toolbar. A text clip appears on the Text lane at the playhead. Type in the <b>Text</b> box in the Inspector and choose its Font, Font size and Text color.</li>
+<li><b>Add a transition.</b> Open the <b>Transitions</b> tab and drag a preset onto the cut between two video clips (see <a href="#effects">Effects, animations and transitions</a>).</li>
+<li><b>Add an effect or animation.</b> The <b>Effects</b> and <b>Animations</b> tabs work by click or by drag.</li>
+<li><b>Sound.</b> Set <b>Volume (%)</b> in the Inspector, add <b>Fade in (s)</b> and <b>Fade out (s)</b>, or use <span class="btn">Extract audio</span> on a video clip to give its sound its own lane.</li>
+<li><b>Export.</b> Press <span class="btn">Export</span>, choose a Format and press <span class="btn">Render video</span>. Export records in real time, so keep the tab open until it finishes.</li>
+</ol>
+<p class="tip">New to the keyboard? Press <kbd>?</kbd> anywhere to open <b>Keyboard shortcuts</b>.</p>
+
+<h2 id="timeline">Timeline editing</h2>
+<figure>
+<img src="help/img/toolbar.webp" width="1280" height="82" alt="The timeline toolbar with eleven buttons numbered from Undo on the left to Fit on the right.">
+<figcaption>The timeline toolbar.
+<ol>
+<li><b>Undo</b> (<kbd>Ctrl</kbd> <kbd>Z</kbd>); <b>Redo</b> is next to it (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd>).</li>
+<li><b>Split</b> at the playhead.</li>
+<li><b>Delete</b> the selected clips.</li>
+<li><b>More</b>: <b>Ripple delete</b> and <b>Close gaps</b>.</li>
+<li><b>Snap</b>.</li>
+<li><b>Main-track magnet</b>.</li>
+<li><b>Text</b>.</li>
+<li><b>Import lyrics</b>.</li>
+<li><b>Range</b>.</li>
+<li><b>Loop</b>.</li>
+<li><b>Fit</b> zooms to the whole project (next to the Zoom slider; <kbd>Shift</kbd> <kbd>Z</kbd>).</li>
+</ol></figcaption>
+</figure>
+
+<h3>Snap, the magnet and clips that never overlap</h3>
+<ul>
+<li><b>Snap</b> pulls dragged and trimmed clip edges to nearby clip edges and the playhead, and shows a guide line. Turn it off to place things freely.</li>
+<li><b>Main-track magnet</b> is separate from Snap. When it is on, the main Video track stays end to end: moving, trimming and deleting close up the space, and new clips go in at the boundary nearest the playhead. When it is off, new clips are added at the end and gaps are kept.</li>
+<li>On a video or audio lane two clips never overlap. Drop a clip on top of another and it slots in at the nearest join, making room by moving later clips right. Trimming stops at the neighbouring clip, except on the magnetic main track, where later clips follow.</li>
+</ul>
+
+<h3>Overlay video tracks</h3>
+<p>To put one video above another (full frame on top, or shrunk for picture-in-picture), drag a video clip up above the top video lane. A dashed area reads <b>Drop here for a new track</b>. Dropping on an occupied spot of an overlay track also makes a new track. Higher tracks draw in front. Each track has its own <b>Mute</b> and volume.</p>
+<figure class="narrow">
+<img src="help/img/drop-new-track.webp" width="1280" height="407" alt="A clip being dragged above the Video lane, with a dashed area labelled Drop here for a new track.">
+<figcaption>Drag a clip above the top video lane.</figcaption>
+</figure>
+<figure>
+<img src="help/img/new-track.webp" width="1280" height="501" alt="The timeline after the drop: a new Video 2 lane above Video holds the dropped clip.">
+<figcaption>
+<ol>
+<li>The new <b>Video 2</b> track. Its trash button is <b>Delete track</b>; it asks first and is one undo step. A track disappears by itself when its last clip leaves.</li>
+<li>The clip on the overlay track. Resize and place it in the Preview or with Transform in the Inspector.</li>
+</ol>
+Transitions can only go between clips on the main track. Effects and animations work on overlay clips like any other.</figcaption>
+</figure>
+
+<h3>Select, copy, paste</h3>
+<ul>
+<li>Click selects one clip. <kbd>Ctrl</kbd>-click (<kbd>Cmd</kbd> on a Mac) or <kbd>Shift</kbd>-click adds or removes a clip. <kbd>Ctrl</kbd> <kbd>A</kbd> selects every clip and <kbd>Esc</kbd> clears the selection.</li>
+<li>Drag on empty lane space to draw a box around clips (hold <kbd>Ctrl</kbd> to add to the selection).</li>
+<li>Drag any selected clip to move the whole selection together.</li>
+<li><kbd>Ctrl</kbd> <kbd>C</kbd> copies, <kbd>Ctrl</kbd> <kbd>V</kbd> pastes at the playhead keeping relative timing and tracks, and <kbd>Ctrl</kbd> <kbd>D</kbd> duplicates after the selection. Delete acts on the whole selection in one undo step.</li>
+<li>Right-click a clip for the clip menu: <b>Copy clip</b>, <b>Paste at playhead</b>, <b>Duplicate</b>, <b>Split at playhead</b>, <b>Delete clip</b>, <b>Ripple delete</b>, <b>Delete left of playhead</b>, <b>Delete right of playhead</b> and <b>Close all gaps on this track</b>.</li>
+</ul>
+
+<h3>Gaps, ripple delete and Delete left / right</h3>
+<ul>
+<li>Empty space between two clips on a video or audio lane shows as a hatched gap. Right-click it and choose <b>Close gap</b> (or focus it and press <kbd>Enter</kbd>). Later clips on that lane move left, in one undo step.</li>
+<li><span class="btn">More</span> opens <b>Ripple delete</b> (delete and shift later clips on that lane) and <b>Close gaps</b> (close every gap on the lane, keeping its first clip in place). Close gaps is unavailable on the main track while the magnet is on, because the magnet already keeps it packed.</li>
+<li><kbd>Q</kbd> deletes the part of the clip left of the playhead and <kbd>W</kbd> deletes the part right of it. It works on the selected clip, or the main-track clip under the playhead if none is selected.</li>
+</ul>
+<figure class="narrow">
+<img src="help/img/more-menu.webp" width="700" height="200" alt="The More menu open under the timeline toolbar, listing Ripple delete and Close gaps.">
+<figcaption>The <b>More</b> menu.</figcaption>
+</figure>
+
+<h3>Rolling edit</h3>
+<p>Where two clips on the same lane touch, a small <b>&#8660;</b> grip appears at the top of the join when you hover or focus it. Drag it, or focus it and press <kbd>Left</kbd> or <kbd>Right</kbd>, to move the cut: the first clip gets longer while the second gets shorter by the same amount, and nothing else moves. <kbd>Shift</kbd> with the arrows moves one second instead of one frame. Each clip keeps at least one frame, and stops at the end of its media.</p>
+
+<h3>Range, loop and zoom</h3>
+<ul>
+<li>Press <span class="btn">Range</span>, then drag on a track or the ruler to select a stretch of time. You can also press <kbd>I</kbd> and <kbd>O</kbd> to set its start and end at the playhead.</li>
+<li><span class="btn">Loop</span> repeats the range during preview. The clear button next to the range removes it.</li>
+<li>Use the <b>Zoom</b> slider, or <span class="btn">Fit</span> to see the whole project.</li>
+</ul>
+
+<h3>Resize the timeline</h3>
+<p>On desktop and tablet, drag the divider on the top edge of the timeline to make it taller or shorter. With the divider focused, <kbd>Up</kbd> and <kbd>Down</kbd> resize by 16 px (<kbd>Shift</kbd> for 64 px), <kbd>Home</kbd> and <kbd>End</kbd> go to the smallest and largest, and <kbd>Enter</kbd> or a double-click resets it. Framecut remembers the height. The divider is hidden on narrow phone screens.</p>
+
+<h2 id="effects">Effects, animations and transitions</h2>
+<figure>
+<img src="help/img/effects.webp" width="1280" height="1000" alt="The Effects tab open with Film Grain applied: the effect appears as a clip on the Effects lane and its settings show in the Inspector.">
+<figcaption>
+<ol>
+<li>The <b>Effects</b> tab.</li>
+<li>Preset tiles, in groups such as Trending, Glitch and distortion, Light and glow, Blur and focus, Retro and film and Looks.</li>
+<li>The effect's <b>Effect adjustments</b>, <b>Blend mode</b> and <b>Intensity</b> in the Inspector.</li>
+<li>The effect clip on the <b>Effects</b> lane. Drag its edges to change how long it lasts.</li>
+</ol></figcaption>
+</figure>
+
+<h3>Effects</h3>
+<ul>
+<li><b>By click.</b> Click a tile and it is added to the Effects lane at the playhead.</li>
+<li><b>By drag.</b> Drag a tile onto the Effects lane, or straight onto a video or image clip.</li>
+<li><b>From the Inspector.</b> Select a video clip and choose one from <b>Effect</b> under <b>Transitions and effects</b>.</li>
+</ul>
+<p>Select the effect to change its settings in the Inspector. <b>Intensity</b> can be keyframed with <b>Add keyframe at playhead</b>, so an effect can build up and fade away.</p>
+<h3>Body effects (they need a person)</h3>
+<p>The <b>Body effects</b> group (outlines, clone and trail, auras and energy, body distortion, moody and dark, subject effects) is built for footage with a person in frame. Framecut finds the person with a model that runs on your device, so nothing is uploaded. Results depend on how clearly the person shows.</p>
+<h3>Background removal</h3>
+<p>Select a video clip and find <b>Background</b> in the Inspector. <b>Background mode</b> offers <b>Original</b>, <b>Remove</b>, <b>Solid color</b> and <b>Image</b> (with <b>Choose background image</b>). This also runs on your device. Tune the edge with <b>Feather</b>, <b>Expand / Shrink</b> and <b>Mask smoothing</b>, and use <b>Preview mask</b> to see the cut-out while you adjust. Export as <b>Transparent WebM (VP8)</b> to keep the removed background transparent.</p>
+
+<h3>Animations</h3>
+<figure>
+<img src="help/img/animations.webp" width="1280" height="1000" alt="The Animations tab with a text clip selected, showing the In, Out and Loop tabs and the Typewriter preset applied.">
+<figcaption>
+<ol>
+<li>The animation type. Video and image clips have <b>Entrance</b>, <b>Exit</b> and <b>Combo</b>; text clips have <b>In</b>, <b>Out</b> and <b>Loop</b>.</li>
+<li>Presets. Click one to apply it to the selected clip, or drag it onto a clip.</li>
+<li>The Inspector's animation settings.</li>
+</ol></figcaption>
+</figure>
+<ul>
+<li>Select a clip first. The Animations tab then shows the presets for it.</li>
+<li>A <b>Combo</b> (or a text <b>Loop</b>) repeats for as long as the clip lasts. For a Combo, set its length with <b>Combo cycle (s)</b>.</li>
+<li><b>Copy animation</b> and <b>Paste animation</b> (also in the right-click menu) copy it to another clip.</li>
+<li>Animations are separate from transitions: an animation belongs to one clip, a transition belongs to the cut between two.</li>
+</ul>
+
+<h3>Transitions</h3>
+<ul>
+<li>Open <b>Transitions</b> and drag a preset onto the cut between two video clips on the main track. Click the small <b>+</b> where the clips meet to open the transition editor with <b>Type</b>, <b>Duration (s)</b> and <b>Remove transition</b>.</li>
+<li>You can also choose <b>Transition to next clip</b> in the Inspector.</li>
+<li>A transition is centred on the cut, so it borrows a little footage from each side. The editor tells you how long it can be.</li>
+</ul>
+
+<h3>Keyframes</h3>
+<p>Transform (<b>Horizontal position (%)</b>, <b>Vertical position (%)</b>, <b>Size (%)</b>, <b>Rotation (&deg;)</b>, <b>Opacity (%)</b>), effect <b>Intensity</b> and <b>Volume (%)</b> can each be keyframed on their own. Move the playhead, then press <b>Add keyframe</b> (or <b>Add volume keyframe at playhead</b>), and change the value. The <b>&lsaquo;</b> and <b>&rsaquo;</b> buttons jump between keyframes. Keyframes show as diamonds on the clip in the timeline and can be dragged.</p>
+
+<h2 id="text">Text and lyrics</h2>
+<p>Press <span class="btn">Text</span> for a text clip. In the Inspector you can set Font, Font size, Text color, bold, italic, underline and strikethrough, <b>Outline</b>, <b>Drop shadow</b> and <b>Background</b>, then place it with Transform and give it a Motion. Animate it from the Animations tab with <b>In</b>, <b>Out</b> and <b>Loop</b>.</p>
+<h3>Import lyrics</h3>
+<p>Select an audio clip and press <span class="btn">Import lyrics</span> (in the toolbar, the Inspector or the right-click menu). Every lyric line becomes a text clip you can restyle, animate and move.</p>
+<figure>
+<img src="help/img/lyrics.webp" width="1280" height="1000" alt="The Import lyrics dialog with four timed lines in the Lyrics or timed LRC box, the Transcribe audio options and the buttons Open lyrics file, Save timed lyrics to song spec, Cancel and Import lyrics.">
+<figcaption>The <b>Import lyrics</b> dialog.</figcaption>
+</figure>
+<ul>
+<li><b>Timed LRC.</b> Paste lines like <code>[00:04.50] Your first lyric</code> into <b>Lyrics or timed LRC</b>, or press <span class="btn">Open lyrics file</span>. Times are measured from the start of the audio file.</li>
+<li><b>Plain lyrics.</b> Paste your words, tick <b>Align my lyrics to the editor</b> and press <span class="btn">Transcribe</span>. Your exact wording and line breaks are kept, and Whisper only supplies the timing of each word.</li>
+<li><b>No lyrics yet.</b> Leave the box empty and press <span class="btn">Transcribe</span> to have the audio written out for you.</li>
+<li>Transcription uses the part of the clip you have trimmed. Press <span class="btn">Import lyrics</span> in the dialog to create the text clips.</li>
+</ul>
+<table>
+<thead><tr><th>Method</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>In-browser Whisper</b></td><td>Uses a Whisper model bundled in the page. Audio stays on your device. Works offline.</td></tr>
+<tr><td><b>Whisper AI Cloud</b></td><td>Optional. Sends the selected clip's audio to Groq or OpenAI with your own API key (up to 25 MB of audio). The key is temporary unless you tick <b>Remember API key on this device</b>.</td></tr>
+<tr><td><b>Live Browser Listener</b></td><td>Optional. Uses your browser's speech recognition (Chrome 142 or later). The browser's speech service may process the audio online.</td></tr>
+</tbody>
+</table>
+<p>The cloud and browser-speech methods only send anything when you press <b>Transcribe</b>.</p>
+<p class="tip">Lyrics synced in AuraLyrics Studio can come straight into Framecut with its <b>Send to Framecut</b> button; then select the matching audio clip and press <span class="btn">Import lyrics</span>.</p>
+
+<h2 id="audio">Audio</h2>
+<ul>
+<li><b>Volume.</b> Select an audio or video clip and set <b>Volume (%)</b>. Each track also has a <b>Mute</b> button and a volume slider at the left of its lane.</li>
+<li><b>Fades.</b> <b>Fade in (s)</b> and <b>Fade out (s)</b> in the Inspector, or drag the fade handles on the clip.</li>
+<li><b>Extract audio.</b> Select a video that has sound and press <span class="btn">Extract audio</span>. The sound moves to its own Audio lane with its timing, volume and fades, and the video goes silent. Now you can trim, move or fade the sound separately.</li>
+<li><b>Waveforms</b> show on audio clips so you can line cuts up with the music. They show the original sound, whatever the volume.</li>
+</ul>
+
+<h2 id="stickers">Stickers and visualizers</h2>
+<figure>
+<img src="help/img/stickers.webp" width="1280" height="1000" alt="The Stickers tab with the Speech Bubble sticker added to the Overlay lane and its settings in the Inspector.">
+<figcaption>
+<ol>
+<li>The <b>Stickers</b> tab: Emoji, Music, Callouts, and Badges and bursts, plus animated overlays (Sparkles, Confetti, Floating Hearts). Click one to add it at the playhead, or drag it onto the Overlay lane. <span class="btn">Import image overlay</span> adds your own picture.</li>
+<li>The sticker on the <b>Overlay</b> lane.</li>
+<li>The Inspector.</li>
+</ol></figcaption>
+</figure>
+<ul>
+<li><b>Speech Bubble</b> has a <b>Text</b> box, <b>Font</b>, <b>Bubble colour</b> and <b>Text colour</b> in the Inspector.</li>
+<li><b>Motion</b> gives a sticker movement: <b>None</b>, <b>Sticker default</b>, <b>Bob</b>, <b>Pulse</b>, <b>Wiggle</b>, <b>Spin</b> or <b>Pop in</b>, with a <b>Motion speed (%)</b> slider.</li>
+<li><b>Audio visualizers.</b> Select an audio clip and open <b>Visualizer</b> in the Inspector. Pick a <b>Preset</b> (Radial Spectrum, Cyber Skyline, Neon Oscilloscope, Aurora Ribbons, Pulse Rings, Mirror Bars, VU Meter and more). It draws in the preview and in the export.</li>
+</ul>
+
+<h2 id="export">Export</h2>
+<figure class="narrow">
+<img src="help/img/export.webp" width="600" height="420" alt="The Export video dialog showing the project length, a Format menu, the Save to Google Drive too option and the Cancel and Render video buttons.">
+<figcaption>The <b>Export video</b> dialog.</figcaption>
+</figure>
+<ol>
+<li>Press <span class="btn">Export</span>. The dialog shows the project length and size.</li>
+<li>Choose a <b>Format</b>. The list depends on your browser: <b>MP4</b>, <b>WebM</b>, <b>WebM (VP8)</b> and <b>Transparent WebM (VP8)</b>. Chrome is the browser this has been tested in. Use Transparent WebM when you removed the background and want it to stay transparent.</li>
+<li>Press <span class="btn">Render video</span>. Framecut plays your project and records it, so <b>it takes about as long as the video and you must keep the tab open</b>. The file downloads when it finishes.</li>
+<li>Tick <b>Save to Google Drive too</b> to also upload it to the song's <code>exports</code> folder (see below).</li>
+</ol>
+<p class="warn">Do not close or reload the tab while exporting.</p>
+<p>Check the preview first: what you see in the Preview is what is exported. The Preview aspect ratio (16:9, 9:16 or 1:1) sets the shape of the export.</p>
+
+<h2 id="projects">Projects, autosave and shortcuts</h2>
+<ul>
+<li><b>Save project</b> writes one <code>.framecut</code> file with your edits <em>and</em> your original media, so it opens on any computer without the source files. <b>Open project</b> reads it. <b>New</b> clears the timeline (it asks first). Rename the project in the box at the top.</li>
+<li><b>Autosave.</b> While you work, Framecut keeps a working copy in this browser, and the footer shows <b>Saved in this browser at &hellip;</b>. If the tab closes or crashes, the next visit asks <b>Restore your unsaved project?</b> with <span class="btn">Restore</span> or <span class="btn">Discard</span>. The copy never leaves your browser, and undo history starts fresh after a restore. It is not a substitute for Save project.</li>
+<li><b>Drive</b> menu: <b>Save project to Drive</b>, <b>Open project from Drive&hellip;</b> and <b>Save last export to Drive</b>. These are optional and need a Google sign-in.</li>
+<li><b>Keyboard shortcuts.</b> Press the <b>Keyboard shortcuts</b> button in the footer, or <kbd>?</kbd>.</li>
+</ul>
+<figure>
+<img src="help/img/shortcuts.webp" width="1280" height="1000" alt="The Keyboard shortcuts dialog listing playback, editing, selection and timeline keys.">
+<figcaption>The <b>Keyboard shortcuts</b> dialog.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Keys</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><kbd>Space</kbd></td><td>Play or pause</td></tr>
+<tr><td><kbd>S</kbd></td><td>Split at the playhead</td></tr>
+<tr><td><kbd>Delete</kbd></td><td>Delete the selected clips</td></tr>
+<tr><td><kbd>Q</kbd> / <kbd>W</kbd></td><td>Delete the part left / right of the playhead</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd> / <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></td><td>Undo / redo</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>V</kbd> / <kbd>D</kbd></td><td>Copy / paste at the playhead / duplicate</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>A</kbd>, <kbd>Esc</kbd></td><td>Select every clip, clear the selection</td></tr>
+<tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Set the range start / end at the playhead</td></tr>
+<tr><td><kbd>Shift</kbd> <kbd>Z</kbd></td><td>Zoom to fit the project</td></tr>
+<tr><td><kbd>?</kbd></td><td>Open the shortcuts list</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="producer">Make a music video with GP Producer and the song spec</h2>
+<p>The GP Song Tools share one small text file per song, the <b>song spec</b> (<code>.songspec.md</code>). Each tool fills in its own sections and reads the others. For video, GP Producer plans the scenes and writes a <b>Video sequence</b>, and Framecut puts the clips in that order. Framecut can also time your lyrics and write them back as <b>Timed lyrics</b> for GP Producer to use.</p>
+<ul class="flow" aria-label="The flow between tools">
+<li>GP Producer plans the video</li>
+<li>Song spec: Video sequence</li>
+<li>Framecut places the clips</li>
+<li>You trim, add lyrics and export</li>
+</ul>
+
+<h3>1. In GP Producer</h3>
+<p>Open <a href="https://gp-songtools.github.io/gp-producer/" target="_blank" rel="noopener">GP Producer</a>, plan your scenes and make the clips with whichever video generator you use. GP Producer plans the video; it does not generate it. Then, in its Production tab:</p>
+<ol>
+<li>Press <b>Save video sequence to song spec</b>. This writes one line per scene, such as <code>[00:04.00] 02_Verse_04-09.mp4</code>: the scene's start in song time and the clip's file name.</li>
+<li>Optional: press <b>Add clip files&hellip;</b>, then <b>Save clips to Drive</b>, to put the clips in the song's Google Drive folder (<code>GP Song Tools / your song / clips</code>).</li>
+</ol>
+<p class="note">See the <a href="https://gp-songtools.github.io/toolsmenu/about.html" target="_blank" rel="noopener">GP Song Tools overview</a> for how the tools hand off to each other.</p>
+
+<h3>2. Get the song and the song spec into Framecut</h3>
+<ol>
+<li>Press <span class="btn">Import media</span> and pick your <b>full song</b> audio. Select its clip on the Audio lane. This matters: the first clip is placed at the start of the selected audio clip, so song time 0 lines up with the song. With no audio clip selected, song time 0 is the start of the timeline.</li>
+<li>Scroll the Media column to <b>Song spec</b>. Tools on <code>gp-songtools.github.io</code> share one copy in your browser, so it may already be there. If not, press <b>Open file&hellip;</b> and choose the <code>.songspec.md</code>, drop the file onto the Media column, or press <b>Open from Drive&hellip;</b>. Opening a file replaces the browser copy after you confirm.</li>
+</ol>
+<figure>
+<img src="help/img/song-spec.webp" width="1280" height="860" alt="The Media column scrolled to the Song spec panel: Song spec: Paper Lanterns with two sections filled, and a From the song spec box showing Title, BPM, Key, the lyrics line count and the Video sequence with Place clips and Place clips from Drive buttons.">
+<figcaption>
+<ol>
+<li>The <b>Song spec</b> panel.</li>
+<li>The <b>From the song spec</b> box: Title, BPM, Key, the Lyrics (with <b>Use in Import lyrics</b>) and the Video sequence (<em>4 clips</em>).</li>
+<li><b>Place clips&hellip;</b> (and <b>Place clips from Drive&hellip;</b> below it).</li>
+</ol></figcaption>
+</figure>
+<p>If the spec has no Video sequence yet, <b>Place clips&hellip;</b> tells you so instead of opening a file picker; the Drive button only appears once there is one.</p>
+
+<h3>3. Place the clips</h3>
+<p><span class="btn">Place clips&hellip;</span> lets you choose the clip files from your computer. <span class="btn">Place clips from Drive&hellip;</span> reads the song's <code>clips</code> folder in Google Drive instead; it asks you to sign in to Google, lists the files, and downloads only the ones that match a scene, when you press Place.</p>
+<figure class="narrow">
+<img src="help/img/place-dialog.webp" width="800" height="820" alt="The Place clips dialog. Four scenes are listed with the chosen file next to each, three matched by scene number and 03_Chorus marked Missing, above the options Replace existing clips and Mute clip audio, and the Cancel and Place buttons.">
+<figcaption>The <b>Place clips</b> dialog lists every scene and the file chosen for it.</figcaption>
+</figure>
+<ul>
+<li><b>How files match scenes.</b> First by exact file name (ignoring upper and lower case). If no file has that name, by the scene number at the start of the name: a scene <code>02_Verse_04-09.mp4</code> accepts <code>02_Verse_04-09.webm</code> or <code>02_anything.mov</code>. The dialog marks these <em>(matched by scene number)</em>.</li>
+<li><b>Where they go.</b> Back to back on the main Video track, at the <b>full length of each file</b>, in Video sequence order, starting at song time 0 (the start of the selected audio clip). The scene's length in the sequence is only for information.</li>
+<li><b>Missing scenes.</b> A scene with no file is marked <b>Missing</b> and skipped, and the next clip moves up to close the gap. The result lists the missing scenes, how each clip's length compares with its scene, and any chosen files that matched no scene.</li>
+<li><b>Replace existing clips.</b> Off (the default): a scene that already has a clip keeps it, moved into its place; scenes without a clip get theirs. On: the new file replaces it.</li>
+<li><b>Mute clip audio.</b> On by default, so the placed clips are silent and only your song plays. This sets each clip's volume to 0.</li>
+<li>Other clips already on the main track after the new ones move later so nothing overlaps. If <b>Main-track magnet</b> is on, the track is packed from 0 and the dialog says the clips may not line up with song time.</li>
+<li>The whole placement is one undo step. <span class="btn">Remove placed clips</span> takes them off again.</li>
+</ul>
+<figure class="narrow">
+<img src="help/img/place-result.webp" width="800" height="820" alt="The result after pressing Place: Placed 3 clips back to back, 00:14.00 in all, followed by the missing scene 03_Chorus_09-14.mp4.">
+<figcaption>The result: three clips placed and the missing scene listed.</figcaption>
+</figure>
+<figure>
+<img src="help/img/placed.webp" width="1280" height="407" alt="The timeline after placing: three video clips end to end on the Video lane above the song's waveform on the Audio lane.">
+<figcaption>The clips sit end to end above the song.</figcaption>
+</figure>
+
+<h3>4. Cut it your way</h3>
+<p>The clips are full length, so now edit: trim, split, add transitions, effects and text (see the sections above). Play the project against the song and move cuts to the beat. Because the main track starts at song time 0, any change that shifts earlier clips shifts the later scenes too. Use <b>Snap</b> and the waveform to line cuts up.</p>
+
+<h3>5. Lyrics, timed to the song</h3>
+<ol>
+<li>Select the <b>full-song</b> audio clip and press <span class="btn">Import lyrics</span>.</li>
+<li>Press <b>Use song spec lyrics</b> (or <b>Use song spec timed lyrics</b> if timings already exist, or <b>Use in Import lyrics</b> in the From the song spec box).</li>
+<li>If the lyrics have no times, tick <b>Align my lyrics to the editor</b> and press <span class="btn">Transcribe</span> to time them, then press <span class="btn">Import lyrics</span> to make the text clips.</li>
+<li>To share the timings, press <span class="btn">Save timed lyrics to song spec</span>. This writes the <b>Timed lyrics</b> section of the song spec (Framecut owns it). If another tool already wrote one, Framecut asks before overwriting it. GP Producer can then use the timings from its Setup tab.</li>
+</ol>
+<p class="warn">The times saved to the song spec are the times in the lyrics box, so they match <em>song time</em> only when you timed them against the full master audio. Do not save timings made against a trimmed or shortened clip.</p>
+
+<h3>6. Export and keep everything with the song</h3>
+<ul>
+<li>Press <span class="btn">Export</span>, choose a Format, tick <b>Save to Google Drive too</b> and press <span class="btn">Render video</span>. The video is also uploaded to <code>GP Song Tools / your song / exports</code>. Or press <b>Save last export to Drive</b> in the <b>Drive</b> menu afterwards.</li>
+<li>Exports are never overwritten: if the name exists, the new file is named with (2), (3) and so on.</li>
+<li><b>Drive</b> &rsaquo; <b>Save project to Drive</b> keeps the <code>.framecut</code> project in the song's <code>projects</code> folder. Saving again updates that file in place. <b>Open project from Drive&hellip;</b> lists the projects there.</li>
+<li>If the song has no Drive folder yet, Framecut asks for the song title first and makes <code>GP Song Tools / title</code>.</li>
+</ul>
+<p>Drive is optional. Without it, everything works with files on your computer: place local clips, export to your downloads, and keep the <code>.songspec.md</code> and <code>.framecut</code> files yourself. Framecut asks Google only for access to the files and folders the GP Song Tools apps create (the <code>drive.file</code> scope), and only when you first press a Drive button.</p>
+
+<h2 id="privacy">Privacy</h2>
+<ul>
+<li>Your media and projects stay in your browser. Importing, editing, preview and export all happen on your device, including person detection, background removal and the default Whisper model.</li>
+<li>Requests only happen when you ask for them: <b>Whisper AI Cloud</b> (your clip's audio goes to Groq or OpenAI with your own key), <b>Live Browser Listener</b> (your browser's speech service), and Google sign-in and Google Drive (when you press a Drive button).</li>
+<li>The page loads the suite's Cloudflare Web Analytics script (no cookies). The editor works if it fails to load.</li>
+</ul>
+<p>The full details, including what each tool stores and the open-source credits, are on the suite's <a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a> page.</p>
+</main>
+<footer>
+<a href="index.html">Open the editor</a>
+<a href="https://gp-songtools.github.io/toolsmenu/privacy.html" target="_blank" rel="noopener">Privacy &amp; credits</a>
+<a href="https://gp-songtools.github.io/toolsmenu/" target="_blank" rel="noopener">More GP Song Tools</a>
+<a href="https://github.com/gp-songtools/framecut" target="_blank" rel="noopener">Source</a>
+</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "2c5b0c69f74b496998f02d0e1f651bd5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

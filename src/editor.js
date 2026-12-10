@@ -20,7 +20,7 @@ const initial = [
   { id: 'opening', asset: 'demo', track: 'visual', at: 0, start: 0, end: 16, volume: 1,
     transition: { to: 'push-in', type: 'Cross Dissolve', duration: 1.2 } },
   { id: 'push-in', asset: 'demo', track: 'visual', at: 16, start: 0, end: 16, volume: 1,
-    effect: 'Soft Glow',
+    effect: 'Bloom', presetOptions: { effect: { Bloom: { softness: 100 } } },
     overlayKeys: [
       { at: 0, transform: { overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100 }, easing: 'Ease In/Out' },
       { at: 16, transform: { overlayX: 46, overlayY: 52, overlaySize: 128, overlayRotation: 0, overlayOpacity: 100 } }],
@@ -29,11 +29,11 @@ const initial = [
     overlayKeys: [
       { at: 0, transform: { overlayX: 54, overlayY: 50, overlaySize: 124, overlayRotation: 0, overlayOpacity: 100 }, easing: 'Ease In/Out' },
       { at: 16, transform: { overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100 } }] },
-  { id: 'opening-title', track: 'title', text: 'Above the Clouds', at: 0, start: 0, end: 3.6, size: 68, textIn: 'Slide Up', textOut: 'Slide Up' },
+  { id: 'opening-title', track: 'title', text: 'Above the Clouds', at: 0, start: 0, end: 3.6, size: 68, textIn: 'Slide Text Up', textOut: 'Slide Text Up' },
   ...lyricLines.map(([at, end, text], index) => ({
-    id: 'lyric-' + index, track: 'title', text, at, start: 0, end: end - at, size: 44, textIn: 'Slide Up', textOut: 'Slide Up' })),
+    id: 'lyric-' + index, track: 'title', text, at, start: 0, end: end - at, size: 44, textIn: 'Slide Text Up', textOut: 'Slide Text Up' })),
   { id: 'demo-sparkles', track: 'overlay', preset: 'Sparkles', at: 4, start: 0, end: 4,
-    overlayX: 88, overlayY: 20, overlaySize: 30, overlayRotation: 0, overlayOpacity: 100, overlayMotion: '' },
+    overlayX: 50, overlayY: 50, overlaySize: 100, overlayRotation: 0, overlayOpacity: 100, overlayMotion: '' },
   { id: 'demo-glow', track: 'effect', effect: 'Light Leaks', at: 26, start: 0, end: 6 }
 ];
 let clips = structuredClone(initial);
@@ -179,10 +179,6 @@ function fitZoom(full) {
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const active = () => clips.find(clip => clip.id === selected);
-const subjectEffects = ['Body Effects', 'AI Portrait', 'Magic Brush', ...outlineEffects, ...cloneTrailEffects, ...poseBodyEffects];
-const animatedEffects = ['Cinematic', 'Stylize', 'Nightclub', ...trendingEffects, ...glitchVideoEffects,
-  ...lightVideoEffects, ...blurVideoEffects, ...retroVideoEffects, ...partyVideoEffects, ...textureVideoEffects,
-  ...artisticVideoEffects, ...splitVideoEffects, ...frameVideoEffects, ...subjectEffects];
 const effects = {
   'Black and white': 'grayscale(1)',
   'High contrast': 'contrast(1.35) saturate(1.18)',
@@ -248,25 +244,13 @@ function drawSubjectEffect(target, effect, elapsed, strength, surface, subject) 
   const frame = target.canvas;
   const { width: w, height: h } = frame;
   const { mask, x, y, width, height } = subject;
-  const { range, size } = subject.geometry ?? bodyEffectDefaults;
+  const { range } = subject.geometry ?? bodyEffectDefaults;
   const drawMask = layer => layer.drawImage(mask, x, y, width, height);
   const layer = surface('subjectLayer');
   layer.clearRect(0, 0, w, h);
   layer.save();
   const pulse = .5 + .5 * Math.sin(elapsed * 4.2);
-  if (effect === 'Body Effects') {
-    layer.filter = 'blur(' + (Math.min(w, h) * (.013 + .025 * pulse) * range) + 'px)';
-    drawMask(layer);
-    layer.filter = 'none';
-    layer.globalCompositeOperation = 'source-in';
-    layer.fillStyle = 'hsl(' + (176 + elapsed * 49) % 360 + ',95%,62%)';
-    layer.fillRect(0, 0, w, h);
-    layer.globalCompositeOperation = 'destination-out';
-    layer.globalAlpha = .83;
-    drawMask(layer);
-    target.globalCompositeOperation = 'screen';
-    target.globalAlpha = strength * (.74 + .26 * pulse);
-  } else if (effect === 'AI Portrait') {
+  if (effect === 'AI Portrait') {
     const source = surface('source');
     source.clearRect(0, 0, w, h);
     source.drawImage(frame, 0, 0);
@@ -280,26 +264,6 @@ function drawSubjectEffect(target, effect, elapsed, strength, surface, subject) 
     layer.filter = 'none';
     layer.globalCompositeOperation = 'destination-in';
     drawMask(layer);
-  } else {
-    const colors = ['#fba548', '#ec549c', '#58dbc8', '#967bff'];
-    const drift = (elapsed * .32) % 1;
-    layer.lineCap = 'round';
-    for (let i = 0; i < 28; i++) {
-      const x = w * (((i * 29) % 97) / 97);
-      const y = h * ((((i * 41) % 101) / 101 + drift) % 1);
-      const taper = .42 + .44 * Math.sin(i * 1.6 + elapsed * 4) ** 2;
-      layer.globalAlpha = taper;
-      layer.strokeStyle = colors[i % colors.length];
-      layer.lineWidth = Math.min(w, h) * (.008 + (i % 4) * .004) * size;
-      layer.beginPath();
-      layer.moveTo(x - w * .06, y + h * .06);
-      layer.quadraticCurveTo(x, y - h * .02, x + w * (.045 + (i % 5) * .024), y - h * .11);
-      layer.stroke();
-    }
-    layer.globalAlpha = 1;
-    layer.globalCompositeOperation = 'destination-in';
-    drawMask(layer);
-    target.globalAlpha = strength;
   }
   layer.restore();
   target.drawImage(layer.canvas, 0, 0);
@@ -316,7 +280,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   const surfaces = effectSurfaces.get(frame);
   const surface = (name, width = w, height = h) => {
     const ctx = surfaces[name] ??= document.createElement('canvas').getContext('2d', {
-      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'sharpen', 'artSample', 'bodyWarpPixels'].includes(name)
+      willReadFrequently: ['poster', 'edgeSample', 'lensMapping', 'lensSmall', 'artSample', 'toonSample', 'toonSoft', 'toonSoftFull', 'bodyWarpPixels'].includes(name)
     });
     if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
       ctx.canvas.width = width;
@@ -326,29 +290,32 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   };
   target.save();
   if (moodyBodyEffects.includes(effect)) {
-    drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject);
+    drawMoodyBodyEffect(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
   if (bodyDistortionEffects.includes(effect)) {
-    drawBodyDistortion(target, effect, elapsed, strength, surface, subject);
+    drawBodyWarp(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
   if (auraEnergyEffects.includes(effect)) {
-    if (effect === 'Wings' && subject.bodySource) {
-      paintBehindBody(target, subject, layer => drawBodyEnergy(layer, effect, elapsed, strength, subject));
-    } else drawBodyEnergy(target, effect, elapsed, strength, subject);
+    drawEnergyLook(target, effect, elapsed, strength, subject, options);
     target.restore();
     return;
   }
   if (cloneTrailEffects.includes(effect)) {
-    drawBodyTrail(target, effect, elapsed, strength, surface, subject);
+    drawBodyTrail(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
   if (outlineEffects.includes(effect)) {
-    drawSubjectOutline(target, effect, elapsed, strength, subject);
+    drawSubjectOutline(target, effect, elapsed, strength, subject, options);
+    target.restore();
+    return;
+  }
+  if (effect === 'Body Effects' || effect === 'Magic Brush') {
+    drawSubjectLook(target, effect, elapsed, strength, surface, subject, options);
     target.restore();
     return;
   }
@@ -375,11 +342,13 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   source.drawImage(frame, 0, 0);
   if (effect === 'Cinematic') {
     drawCinematic(target, source.canvas, elapsed, strength, options);
+  } else if (lookFilterEffects.includes(effect)) {
+    drawLookFilter(target, source.canvas, effect, strength, surface, options);
   } else if (effect === 'Camera Shake') {
     const motion = strength * presetRatio(options, 'movement');
-    const x = Math.sin(elapsed * 43) * w * .022 * motion;
-    const y = Math.cos(elapsed * 35 + .7) * h * .023 * motion;
-    const crop = .035 * motion;
+    const x = Math.sin(elapsed * 43) * w * .05 * motion;
+    const y = Math.cos(elapsed * 35 + .7) * h * .052 * motion;
+    const crop = .075 * motion;
     target.drawImage(source.canvas, -crop * w + x, -crop * h + y, w * (1 + 2 * crop), h * (1 + 2 * crop));
   } else if (trendingEffects.includes(effect)) {
     drawTrendingEffect(target, source.canvas, effect, elapsed, strength, beat, options);
@@ -392,7 +361,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   } else if (partyVideoEffects.includes(effect)) {
     drawPartyVideoEffect(target, source.canvas, effect, elapsed, strength, beat, options);
   } else if (textureVideoEffects.includes(effect)) {
-    drawTextureVideoEffect(target, source.canvas, effect, elapsed, strength, options);
+    drawTextureVideoEffect(target, source.canvas, effect, elapsed, strength, options, beat);
   } else if (artisticVideoEffects.includes(effect)) {
     drawArtisticVideoEffect(target, source.canvas, effect, elapsed, strength, surface, options);
   } else if (splitVideoEffects.includes(effect)) {
@@ -434,354 +403,7 @@ function drawAnimatedEffect(target, effect, elapsed, strength = 1, subject, beat
   }
   target.restore();
 }
-const fades = { Black: '#000', White: '#fff' };
-const fadeAnimations = ['Opacity Fade', 'Dissolve', 'Blur', 'Focus'];
-const motionAnimations = ['Slide + Fade', 'Mini-Zoom + Fade'];
-const zoomAnimations = ['Zoom In', 'Zoom Out', 'Mini Zoom', 'Crystal Zoom', 'Bounce In', 'Elastic In', 'Pop In', 'Expand', 'Unfold'];
-const zoomExitAnimations = ['Zoom Out', 'Zoom In', 'Mini Zoom', 'Crystal Zoom', 'Bounce Out', 'Elastic Out',
-  'Pop Out', 'Shrink', 'Collapse', 'Fold Out'];
-const rotationAnimations = ['Rotate', 'Spin In', 'Spin Up', 'Flip', 'Page Turn', 'Fold In', 'Swing In', 'Pendulum'];
-const rotationExitAnimations = ['Rotate Out', 'Spin Out', 'Spin Down', 'Fall Down', 'Flip', 'Page Turn',
-  'Page Curl', 'Peel Off', 'Whirlwind', 'Swing Out', 'Pendulum'];
-const glitchAnimations = ['Vertical Shake', 'Horizontal Shake', 'Glitch In', 'RGB Split', 'Chromatic Aberration', 'Flicker', 'Strobe', 'Stretch In', 'Warp In'];
-const glitchExitAnimations = ['Vertical Shake', 'Horizontal Shake', 'Glitch Out', 'RGB Split',
-  'Chromatic Aberration', 'TV Off', 'Shatter', 'Pixelate Out', 'Flash Out', 'Flicker', 'Strobe',
-  'Stretch Out', 'Warp Out'];
-const pixelateBuffer = document.createElement('canvas').getContext('2d');
-const perspectiveAnimations = ['3D Zoom', 'Cube Flip', 'Tilt In', 'Slant In', 'Roll In'];
-const cameraCombos = ['3D Zoom', '3D Zoom Pro', 'Distort Left', 'Distort Right', 'Stretch and Distort', 'Pan Left', 'Pan Right', 'Train'];
-const rotationCombos = ['Spinning Top', 'Spin and Zoom', 'Spin Rise', 'Spin Fall', 'Flip', 'Roll',
-  'Twirl', 'Whirl', 'Ferris Wheel', 'Pirate Ship', 'Roller Coaster'];
-const splitCombos = ['Bisect', 'Split Vertical', 'Split Horizontal', 'Unfold', 'Enlarge'];
-const chainedCombos = ['Fade In + Zoom Out', 'Zoom In + Fade Out', 'Slide Left + Slide Right',
-  'Bounce In + Bounce Out', 'Spinning Top Left + Spinning Top Right'];
-const comboGroups = {
-  'Zoom and Bounce': ['Zoom', 'Bounce', 'Pendulum', 'Wobble', 'Rock Vertically', 'Rock Horizontally'],
-  '3D and Camera Movement': cameraCombos,
-  'Rotations & Spins': rotationCombos,
-  'Splits and Mirrors': splitCombos,
-  'Chained Combo Presets': chainedCombos
-};
-const comboTypes = Object.values(comboGroups).flat();
-const dissolveMask = document.createElement('canvas').getContext('2d');
-dissolveMask.canvas.width = 64;
-dissolveMask.canvas.height = 36;
-const dissolvePixels = dissolveMask.createImageData(64, 36);
-const animationLayers = new WeakMap();
-
-function animationType(clip, edge) {
-  return clip[edge] ?? clip[edge === 'entrance' ? 'fadeIn' : 'fadeOut'] ?? '';
-}
-
-function animationDuration(clip, edge) {
-  return clip[edge + 'Duration'] ?? (clip[edge] === undefined ? clip.fadeDuration : undefined) ?? defaultFadeDuration;
-}
-
-function animationLengths(clip) {
-  const total = length(clip);
-  const entrance = animationType(clip, 'entrance') ? Math.min(total, animationDuration(clip, 'entrance')) : 0;
-  const exit = animationType(clip, 'exit') ? Math.min(total, animationDuration(clip, 'exit')) : 0;
-  const ratio = entrance + exit > total ? total / (entrance + exit) : 1;
-  return { entrance: entrance * ratio, exit: exit * ratio };
-}
-
-function clipAnimationAt(clip, elapsed) {
-  const durations = animationLengths(clip);
-  const remaining = length(clip) - elapsed;
-  const edge = elapsed < durations.entrance ? 'entrance' : remaining < durations.exit ? 'exit' : null;
-  if (!edge) return null;
-  const type = animationType(clip, edge);
-  const slot = clip.track === 'title' ? (edge === 'entrance' ? 'textIn' : 'textOut') : edge;
-  const options = presetOptions(clip, slot, type);
-  const progress = presetProgress(clamp((edge === 'entrance' ? elapsed : remaining) / durations[edge], 0, 1), options, edge === 'exit');
-  const alpha = presetMotionAlpha(progress, options);
-  const direction = clip[edge + 'Direction'] ?? (edge === 'entrance' ? 'Left' : 'Right');
-  return { type, edge, alpha, progress, seconds: progress * durations[edge], direction, options };
-}
-
-function applyZoomAnimation(target, { type, edge, progress: t, alpha, options }) {
-  const { width, height } = target.canvas;
-  let x = 1;
-  let y = 1;
-  let shear = 0;
-  const magnify = edge === 'exit' ? type === 'Zoom In' : type === 'Zoom Out';
-  if (type === 'Zoom In' || type === 'Zoom Out') {
-    x = y = magnify ? 1 + .75 * (1 - alpha) : .45 + .55 * alpha;
-  }
-  else if (type === 'Mini Zoom') x = y = .87 + .13 * alpha;
-  else if (type === 'Crystal Zoom') x = y = 1 + .44 * (1 - alpha);
-  else if (type === 'Bounce In' || type === 'Bounce Out') {
-    const bounce = 1 - Math.abs(Math.cos(t * Math.PI * 2.7)) * (1 - t) ** 2;
-    x = y = type === 'Bounce Out' ? bounce : .18 + .82 * bounce;
-  } else if (type === 'Elastic In' || type === 'Elastic Out') {
-    x = y = 1 - (1 - t) ** 3 * Math.cos(t * Math.PI * 3.4);
-  } else if (type === 'Pop In' || type === 'Pop Out') {
-    const back = t - 1;
-    x = y = 1 + 2.3 * back ** 3 + 1.3 * back ** 2;
-  } else if (type === 'Expand') {
-    x = Math.min(1, .08 + 1.2 * alpha);
-    y = .08 + .92 * alpha ** 1.55;
-  } else if (type === 'Unfold') {
-    y = .035 + .965 * Math.sin(t * Math.PI / 2);
-    shear = (1 - alpha) * .12;
-  } else if (type === 'Shrink') {
-    x = y = alpha ** .68;
-  } else if (type === 'Collapse') {
-    x = .025 + .975 * t ** .53;
-    y = t ** 2.3;
-  }
-  const zoom = presetRatio(options, 'zoom');
-  if (zoom !== 1) {
-    x = Math.max(0, 1 + (x - 1) * zoom);
-    y = Math.max(0, 1 + (y - 1) * zoom);
-    shear *= zoom;
-  }
-  target.translate(width / 2, height / 2);
-  target.transform(x, shear, 0, y, 0, 0);
-  target.translate(-width / 2, -height / 2);
-}
-
-function clipDirectionalReveal(target, x, y, progress, slope) {
-  const { width: w, height: h } = target.canvas;
-  target.beginPath();
-  if (x) {
-    const edge = w * (x < 0 ? progress : 1 - progress);
-    const wall = x < 0 ? 0 : w;
-    target.moveTo(wall, 0);
-    target.lineTo(edge + w * slope, 0);
-    target.lineTo(edge - w * slope, h);
-    target.lineTo(wall, h);
-  } else {
-    const edge = h * (y < 0 ? progress : 1 - progress);
-    const wall = y < 0 ? 0 : h;
-    target.moveTo(0, wall);
-    target.lineTo(0, edge + h * slope);
-    target.lineTo(w, edge - h * slope);
-    target.lineTo(w, wall);
-  }
-  target.closePath();
-  target.clip();
-}
-
-function applySlideAnimation(target, { type, edge, progress, alpha, options }) {
-  const { width, height } = target.canvas;
-  const leaving = edge === 'exit';
-  const remaining = 1 - progress;
-  const distance = presetRatio(options, 'travel');
-  if (type === 'Drop Out') {
-    target.translate(width / 2, height / 2 + height * 1.15 * remaining ** 2 * distance);
-    target.rotate(.19 * remaining ** 2);
-    target.translate(-width / 2, -height / 2);
-    return;
-  }
-  if (type === 'Fly Out') {
-    const travel = 1 - alpha;
-    target.translate(width * (.5 + travel * .86 * distance), height * (.5 - travel * .93 * distance));
-    target.rotate(-.24 * travel);
-    target.scale(1 - .26 * travel, 1 - .26 * travel);
-    target.translate(-width / 2, -height / 2);
-    return;
-  }
-  const [family, direction] = type.split(' ');
-  const [x, y] = motionDirections[direction];
-  if (family === 'Wipe' || (leaving && family === 'Swipe')) {
-    const slope = family === 'Swipe' ? Math.sin(Math.PI * alpha) * .16 : 0;
-    clipDirectionalReveal(target, x, y, alpha, slope);
-    return;
-  }
-  if (family === 'Swipe') {
-    const w = x ? width * alpha : width;
-    const h = y ? height * alpha : height;
-    target.beginPath();
-    target.rect(x < 0 ? width - w : 0, y < 0 ? height - h : 0, w, h);
-    target.clip();
-    return;
-  }
-  if (family === 'Slide') {
-    const travel = leaving ? 1 - alpha : alpha - 1;
-    target.translate(x * width * travel * distance, y * height * travel * distance);
-    return;
-  }
-  const offset = (leaving ? 1 : -1) * (2.4 * remaining ** 3 - 1.4 * remaining ** 2);
-  const stretch = .16 * Math.sin(progress * Math.PI);
-  target.translate(width * (.5 + x * offset * distance), height * (.5 + y * offset * distance));
-  target.scale(1 + Math.abs(x) * stretch, 1 + Math.abs(y) * stretch);
-  target.translate(-width / 2, -height / 2);
-}
-
-function applyRotationEntrance(target, { type, progress, alpha, options }) {
-  const { width: w, height: h } = target.canvas;
-  const remaining = 1 - alpha;
-  if (type === 'Flip') {
-    const angle = remaining * Math.PI;
-    target.translate(w / 2, h / 2);
-    target.transform(Math.cos(angle), .11 * Math.sin(angle), 0, 1, 0, 0);
-    target.translate(-w / 2, -h / 2);
-    target.filter = 'brightness(' + (.65 + .35 * alpha) + ')';
-    return;
-  }
-  const hinged = type === 'Swing In' || type === 'Pendulum';
-  const pivotY = hinged ? h * .11 : h / 2;
-  let angle;
-  let scale = 1;
-  let rise = 0;
-  if (type === 'Rotate') {
-    angle = -remaining * Math.PI / 2;
-  } else if (type === 'Spin In') {
-    angle = -remaining * Math.PI * 2;
-    scale = .18 + .82 * alpha;
-  } else if (type === 'Spin Up') {
-    angle = remaining * Math.PI * 1.5;
-    scale = .7 + .3 * alpha;
-    rise = h * .85 * remaining;
-  } else {
-    const swings = type === 'Swing In' ? 1.4 : 3.6;
-    angle = -Math.cos(progress * Math.PI * swings) * remaining ** 1.45 * (type === 'Swing In' ? .92 : .66);
-  }
-  target.translate(w / 2, pivotY + rise);
-  target.rotate(angle * presetRatio(options, 'turn'));
-  target.scale(scale, scale);
-  target.translate(-w / 2, -pivotY);
-}
-
-function applyRotationExit(target, { type, alpha, progress, options }) {
-  const { width: w, height: h } = target.canvas;
-  const travel = 1 - alpha;
-  let angle = 0;
-  let scale = 1;
-  let drop = 0;
-  let pivot = h / 2;
-  target.globalAlpha *= clamp(progress * 4, 0, 1);
-  switch (type) {
-    case 'Rotate Out':
-      angle = travel * Math.PI / 2;
-      scale = 1 - .35 * travel;
-      break;
-    case 'Spin Out':
-      angle = travel * Math.PI * 2;
-      scale = alpha;
-      break;
-    case 'Spin Down':
-      angle = travel * Math.PI * 1.5;
-      drop = h * travel;
-      scale = 1 - .45 * travel;
-      break;
-    case 'Fall Down':
-      drop = h * 1.15 * travel ** 2;
-      angle = .28 * travel;
-      break;
-    case 'Flip': {
-      const turn = travel * Math.PI / 2;
-      target.translate(w / 2, h / 2);
-      target.transform(Math.cos(turn), -.18 * Math.sin(turn), 0, 1, 0, 0);
-      target.translate(-w / 2, -h / 2);
-      target.filter = 'brightness(' + (1 - .35 * travel) + ')';
-      return;
-    }
-    case 'Swing Out':
-      pivot = h * .08;
-      angle = -travel * Math.PI * .68;
-      break;
-    case 'Pendulum':
-      pivot = h * .08;
-      angle = Math.sin(travel * Math.PI * 3) * travel * 1.15;
-      scale = 1 - .7 * travel;
-      break;
-  }
-  target.translate(w / 2, pivot + drop);
-  target.rotate(angle * presetRatio(options, 'turn'));
-  target.scale(scale, scale);
-  target.translate(-w / 2, -pivot);
-}
-
-function applyClipAnimation(target, animation) {
-  if (animation.type === 'Lens Open' || animation.type === 'Lens Close') {
-    clipLensIris(target, animation.alpha, presetValue(animation.options, 'blades'));
-    return;
-  }
-  if ((animation.edge === 'exit' ? zoomExitAnimations : zoomAnimations).includes(animation.type)) {
-    applyZoomAnimation(target, animation);
-    return;
-  }
-  if ((animation.edge === 'exit' ? slideExitAnimations : slideAnimations).includes(animation.type)) {
-    applySlideAnimation(target, animation);
-    return;
-  }
-  if ((animation.edge === 'exit' ? rotationExitAnimations : rotationAnimations).includes(animation.type)) {
-    if (animation.edge === 'exit') applyRotationExit(target, animation);
-    else applyRotationEntrance(target, animation);
-    return;
-  }
-  const { width, height } = target.canvas;
-  const amount = 1 - animation.alpha;
-  if (animation.type !== 'Focus' && animation.type !== 'Dissolve') target.globalAlpha *= animation.alpha;
-  if (animation.type === 'Slide + Fade') {
-    const [x, y] = motionDirections[animation.direction];
-    const distance = amount * presetRatio(animation.options, 'travel');
-    target.translate(x * width * .32 * distance, y * height * .32 * distance);
-  } else if (animation.type === 'Mini-Zoom + Fade') {
-    const zoom = amount * presetRatio(animation.options, 'zoom');
-    const scale = 1 - .18 * zoom;
-    target.translate(width * zoom * .09, height * zoom * .09);
-    target.scale(scale, scale);
-  } else if (animation.type === 'Blur' || animation.type === 'Focus') {
-    const focus = animation.type === 'Focus';
-    const radius = Math.min(width, height) * amount * (focus ? .032 : .056) * presetRatio(animation.options, 'radius');
-    target.filter = 'blur(' + radius + 'px)';
-    if (focus) {
-      const bump = amount * .07;
-      target.translate(-width * bump / 2, -height * bump / 2);
-      target.scale(1 + bump, 1 + bump);
-    }
-  }
-}
-
-function clipLensIris(target, alpha, blades) {
-  const { width, height } = target.canvas;
-  const radius = Math.hypot(width, height) * alpha / (2 * Math.cos(Math.PI / blades));
-  target.beginPath();
-  for (let blade = 0; blade < blades; blade++) {
-    const angle = (blade / blades + (1 - alpha) * .14) * Math.PI * 2;
-    const x = width / 2 + Math.cos(angle) * radius;
-    const y = height / 2 + Math.sin(angle) * radius;
-    if (blade === 0) target.moveTo(x, y);
-    else target.lineTo(x, y);
-  }
-  target.closePath();
-  target.clip();
-}
-
-function dissolveClipLayer(layer, alpha) {
-  const { data } = dissolvePixels;
-  for (let i = 0; i < data.length; i += 4) {
-    const threshold = ((Math.imul((i / 4 + 1) ^ 0x9e37, 0x45d9f3b) ^ (i << 13)) >>> 0) / 4294967296;
-    data[i + 3] = 255 * clamp((alpha - threshold * .9) / .1, 0, 1);
-  }
-  dissolveMask.putImageData(dissolvePixels, 0, 0);
-  layer.save();
-  layer.imageSmoothingEnabled = false;
-  layer.globalCompositeOperation = 'destination-in';
-  layer.drawImage(dissolveMask.canvas, 0, 0, layer.canvas.width, layer.canvas.height);
-  layer.restore();
-}
 const defaultFadeDuration = .5;
-const basicTransitions = ['Page Curl', 'Cross Dissolve', 'Luma Wipe'];
-const motionDirections = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
-const slideAnimations = ['Slide', 'Swipe', 'Push'].flatMap(family =>
-  Object.keys(motionDirections).map(direction => family + ' ' + direction));
-const slideExitAnimations = [
-  ...['Slide', 'Wipe', 'Swipe', 'Push'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
-  'Drop Out', 'Fly Out'
-];
-const motionPresets = [
-  ...['Wipe', 'Slide', 'Swipe'].flatMap(family => Object.keys(motionDirections).map(direction => family + ' ' + direction)),
-  'Spin Clockwise', 'Spin Counterclockwise', 'Zoom In', 'Zoom Out', 'Whirl'
-];
-const cameraPresets = ['Vertical Blur', 'Shaky Inhale', 'Slow-Motion Blur'];
-const distortionPresets = ['RGB Glitch', 'RGB Split', 'Flicker'];
-const revealPresets = ['3D Cube', 'Mask Reveal', 'Transformation Cut'];
-const rhythmPresets = ['Speed Ramp', 'Beat Sync', 'AI-assisted'];
-const transitionTypes = [...basicTransitions, ...motionPresets, ...cameraPresets, ...distortionPresets, ...revealPresets, ...rhythmPresets];
 const tempoProgress = progress => progress - 1.8 * progress ** 2 * (1 - progress);
 const audioOnsetCache = new WeakMap();
 const sceneAnalysis = document.createElement('canvas');
@@ -816,7 +438,7 @@ function assetFeatures(asset) {
 function suggestedTransition(from, to) {
   if (!from || !to) return 'Cross Dissolve';
   if (Math.abs(from.luma - to.luma) > .22) return 'Luma Wipe';
-  if (Math.abs(from.color - to.color) > .35 || Math.abs(from.detail - to.detail) > .12) return 'Zoom In';
+  if (Math.abs(from.color - to.color) > .35 || Math.abs(from.detail - to.detail) > .12) return 'Zoom Through';
   return 'Cross Dissolve';
 }
 
@@ -1041,6 +663,8 @@ function releaseIncoming(key) {
   const entry = incomingClones.get(key);
   if (!entry) return;
   entry.live = false;
+  entry.gain?.disconnect();
+  entry.media.muted = true;
   entry.media.pause();
   entry.media.removeAttribute('src');
   entry.media.load();
@@ -1081,6 +705,28 @@ function incomingMedia(asset, key) {
     incomingClones.set(key, entry);
   }
   return entry;
+}
+
+// An overlay clone (`ov:`) is the audio source for its clip while it draws that clip: it is unmuted and levelled like a
+// normal clip (volume, keyframes, fades, track mix). Once the Web Audio graph exists (export, or after the first export)
+// it goes through its own gain node into the same destination and export bus as the asset elements.
+function setCloneAudio(entry, volume) {
+  const media = entry.media;
+  if (audioContext && audioBus) {
+    if (!entry.gain) {
+      const node = audioContext.createMediaElementSource(media);
+      entry.gain = audioContext.createGain();
+      media.volume = 1;
+      node.connect(entry.gain);
+      entry.gain.connect(audioContext.destination);
+      if (audioBus) entry.gain.connect(audioBus);
+    }
+    entry.gain.gain.value = volume;
+  } else {
+    media.volume = clamp(volume, 0, 1);
+  }
+  const audible = volume > 0;
+  if (media.muted === audible) media.muted = !audible;
 }
 
 function captureIncoming(entry) {
@@ -1628,7 +1274,7 @@ function drawVisual(target, media, clip, elapsed = 0, matteOnly = false, history
   }
   output.drawImage(media, x, y, w, h);
   output.restore();
-  const beat = beatFlashEffects.includes(clip.effect) ? flashStrengthAt(clip.at + elapsed, sourceTime, clip) : undefined;
+  const beat = beatFlashEffects.includes(clip.effect) || beatBurstEffects.includes(clip.effect) ? flashStrengthAt(clip.at + elapsed, sourceTime, clip) : undefined;
   const effectAfterCutout = replacing && (locked || outlineEffects.includes(clip.effect) ||
     cloneTrailEffects.includes(clip.effect) || poseBodyEffects.includes(clip.effect) || clip.effect === 'Rounded Corners');
   if (!effectAfterCutout) drawLayerEffect(output, clip, elapsed, locked ? trackedEffectSubject : trailSubject ?? rawSubject, beat, [x, y, w, h]);
@@ -1636,672 +1282,6 @@ function drawVisual(target, media, clip, elapsed = 0, matteOnly = false, history
   if (effectAfterCutout) drawLayerEffect(target, clip, elapsed, locked ? trackedEffectSubject : trailSubject ?? subject,
     beat, background.mode === 'remove' ? [x, y, w, h] : undefined);
   return true;
-}
-
-function animatedLayer(frame) {
-  let layer = animationLayers.get(frame);
-  if (!layer) {
-    layer = document.createElement('canvas').getContext('2d');
-    animationLayers.set(frame, layer);
-  }
-  if (layer.canvas.width !== frame.width || layer.canvas.height !== frame.height) {
-    layer.canvas.width = frame.width;
-    layer.canvas.height = frame.height;
-  }
-  layer.clearRect(0, 0, frame.width, frame.height);
-  return layer;
-}
-
-function drawCrystalFacets(target, image, progress) {
-  const { width: w, height: h } = image;
-  const pulse = (1 - progress) * .7;
-  const facets = [
-    [[0, 0], [.43, 0], [.25, .54], [0, .36]],
-    [[.43, 0], [1, 0], [.78, .49], [.25, .54]],
-    [[0, .36], [.25, .54], [.56, 1], [0, 1]],
-    [[.25, .54], [.78, .49], [1, 1], [.56, 1]],
-    [[.78, .49], [1, 0], [1, 1]]
-  ];
-  for (const [index, points] of facets.entries()) {
-    target.save();
-    target.beginPath();
-    target.moveTo(points[0][0] * w, points[0][1] * h);
-    for (const [x, y] of points.slice(1)) target.lineTo(x * w, y * h);
-    target.closePath();
-    target.clip();
-    target.globalAlpha = pulse;
-    target.drawImage(image, Math.sin(index * 2.4) * w * pulse * .16, Math.cos(index * 1.8) * h * pulse * .15);
-    target.restore();
-  }
-}
-
-function drawPageTurn(target, image, alpha) {
-  const { width: w, height: h } = image;
-  const angle = (1 - alpha) * Math.PI / 2;
-  const depth = Math.sin(angle);
-  const projection = u => {
-    const depthScale = 1 / (1 + .7 * u * depth);
-    return { x: w * u * Math.cos(angle) * depthScale, depthScale };
-  };
-  const strips = Math.min(120, Math.max(32, Math.ceil(w / 12)));
-  let left = projection(0);
-  target.filter = 'brightness(' + (.62 + .38 * alpha) + ')';
-  for (let i = 0; i < strips; i++) {
-    const right = projection((i + 1) / strips);
-    const start = Math.round(left.x);
-    const width = Math.round(right.x) - start;
-    if (width > 0) {
-      const height = h * (left.depthScale + right.depthScale) / 2;
-      target.drawImage(image, w * i / strips, 0, w / strips, h, start, (h - height) / 2, width, height);
-    }
-    left = right;
-  }
-}
-
-function drawCurlExit(target, image, { type, alpha, options }) {
-  const { width: w, height: h } = image;
-  const travel = 1 - alpha;
-  if (travel < .0001) {
-    target.drawImage(image, 0, 0);
-    return;
-  }
-  if (!alpha) return;
-  const peeling = type === 'Peel Off';
-  const depth = presetRatio(options, 'curl');
-  const bands = Math.min(28, Math.ceil(h / 9));
-  const strips = 8;
-  const turn = Math.PI * (.5 + (peeling ? .37 : .26) * travel);
-  const flatPage = new Path2D();
-  const softShadow = new Path2D();
-  const deepShadow = new Path2D();
-  const highlight = new Path2D();
-  const back = new Path2D();
-  flatPage.moveTo(0, 0);
-  const page = cutoutLayer(target.canvas);
-  const arc = Array.from({ length: strips }, (_, index) => {
-    const position = index / strips;
-    const theta = turn * (position + .5 / strips);
-    return { position, start: Math.sin(turn * position), end: Math.sin(turn * (index + 1) / strips),
-      tone: theta > 1.18 ? softShadow : theta > .47 ? highlight : null };
-  });
-  for (let i = 0; i < bands; i++) {
-    const y = Math.round(h * i / bands);
-    const height = Math.round(h * (i + 1) / bands) - y;
-    const row = (i + .5) / bands;
-    const edge = clamp(alpha + travel * alpha * (peeling ? 2 * (row - .5) : .8 * (1 - row ** 2)), 0, 1);
-    const bend = w * Math.min(edge, .55 * Math.sqrt(travel) * alpha * depth);
-    const flat = w * edge - bend;
-    const shade = Math.min(flat, bend * .18);
-    flatPage.lineTo(flat, y);
-    flatPage.lineTo(flat, y + height);
-    softShadow.rect(flat - shade, y, shade / 2, height);
-    deepShadow.rect(flat - shade / 2, y, shade / 2, height);
-    if (!bend) continue;
-    const backEdge = flat + bend * Math.sin(turn);
-    for (const { position, start, end, tone } of arc) {
-      const width = bend * Math.abs(end - start);
-      if (width < .05) continue;
-      const origin = flat + bend * position;
-      const x = flat + bend * start;
-      if (end >= start) {
-        page.drawImage(image, origin, y, bend / strips, height, x, y, width, height);
-        tone?.rect(x, y, Math.max(0, Math.min(width, backEdge - x)), height);
-      } else {
-        page.save();
-        page.translate(x, y);
-        page.scale(-1, 1);
-        page.drawImage(image, origin, y, bend / strips, height, 0, 0, width, height);
-        page.restore();
-        back.rect(x - width, y, width, height);
-      }
-    }
-  }
-  flatPage.lineTo(0, h);
-  flatPage.closePath();
-  page.save();
-  page.clip(flatPage);
-  page.drawImage(image, 0, 0);
-  page.restore();
-  // Paint the projected lighting through the paper's alpha in a few full-path passes.
-  page.save();
-  page.globalCompositeOperation = 'source-atop';
-  for (const [path, color, strength] of [[softShadow, '#151727', .15], [deepShadow, '#151727', .39],
-      [highlight, '#ffefd6', .22], [back, '#a8a9bc', .44]]) {
-    page.fillStyle = color;
-    page.globalAlpha = strength * Math.sqrt(travel);
-    page.fill(path);
-  }
-  page.restore();
-  target.drawImage(page.canvas, 0, 0);
-}
-
-function drawWhirlwindExit(target, image, { alpha }) {
-  const { width: w, height: h } = image;
-  const travel = 1 - alpha;
-  const bands = 36;
-  target.translate(w / 2, h / 2);
-  target.scale(alpha, alpha);
-  target.globalAlpha *= clamp(alpha * 4, 0, 1);
-  for (let i = 0; i < bands; i++) {
-    const y = Math.round(h * i / bands);
-    const height = Math.round(h * (i + 1) / bands) - y;
-    if (!height) continue;
-    target.save();
-    target.rotate(travel * (Math.PI * 2 + i / bands * 3));
-    target.drawImage(image, 0, y, w, height, -w / 2, y - h / 2, w, height);
-    target.restore();
-  }
-}
-
-function drawFoldEntrance(target, image, alpha, depth = 1) {
-  const { width: w, height: h } = image;
-  const hinge = w / 2;
-  const fold = (1 - alpha) * depth;
-  const open = Math.max(.035, 1 - .965 * fold);
-  for (const side of [-1, 1]) {
-    target.save();
-    target.translate(hinge, h / 2);
-    target.transform(open, side * .26 * fold, 0, 1 - .16 * fold, 0, 0);
-    target.filter = 'brightness(' + (1 - fold * (side < 0 ? .36 : .16)) + ')';
-    const left = side < 0 ? 0 : hinge;
-    target.drawImage(image, left, 0, hinge, h, left - hinge, -h / 2, hinge, h);
-    target.restore();
-  }
-}
-
-function drawColorSeparation(target, image, amount, radial, displacement = 1) {
-  const { width: w, height: h } = image;
-  const channel = cutoutLayer(target.canvas);
-  const opacity = target.globalAlpha;
-  target.drawImage(image, 0, 0);
-  target.globalCompositeOperation = 'screen';
-  for (const [color, sign] of [['#ff0000', -1], ['#0000ff', 1]]) {
-    channel.clearRect(0, 0, w, h);
-    channel.drawImage(image, 0, 0);
-    channel.globalCompositeOperation = 'multiply';
-    channel.fillStyle = color;
-    channel.fillRect(0, 0, w, h);
-    channel.globalCompositeOperation = 'destination-in';
-    channel.drawImage(image, 0, 0);
-    channel.globalCompositeOperation = 'source-over';
-    target.globalAlpha = opacity * amount * .8;
-    if (radial) {
-      const scale = 1 + sign * amount * .13 * displacement;
-      target.drawImage(channel.canvas, w * (1 - scale) / 2, h * (1 - scale) / 2, w * scale, h * scale);
-    } else {
-      target.drawImage(channel.canvas, sign * w * amount * .045 * displacement, -sign * h * amount * .011 * displacement);
-    }
-  }
-}
-
-function drawGlitchAnimation(target, image, { type, edge, alpha, seconds, progress, options }) {
-  const { width: w, height: h } = image;
-  const amount = 1 - alpha;
-  if (edge === 'exit') target.globalAlpha *= clamp(progress * 2.5, 0, 1);
-  const opacity = target.globalAlpha;
-  const displacement = presetRatio(options, 'shift');
-  if (type === 'RGB Split' || type === 'Chromatic Aberration') {
-    drawColorSeparation(target, image, amount, type === 'Chromatic Aberration', displacement);
-    return;
-  }
-  if (type === 'Glitch In' || type === 'Glitch Out' || type === 'Warp In' || type === 'Warp Out') {
-    const glitch = type === 'Glitch In' || type === 'Glitch Out';
-    const strips = glitch ? 15 : 45;
-    const phase = Math.floor(seconds * 18);
-    for (let i = 0; i < strips; i++) {
-      const y = Math.round(i * h / strips);
-      const rows = Math.round((i + 1) * h / strips) - y;
-      if (!rows) continue;
-      const wave = glitch ? Math.sin(i * 3.28 + phase * 1.67) : Math.sin(i * .29 + progress * 5.2);
-      const shift = wave * w * amount * (glitch ? .095 : .13) * displacement;
-      target.globalAlpha = opacity * (glitch && (i + phase) % 5 === 0 ? 1 - .66 * amount : 1);
-      target.drawImage(image, 0, y, w, rows, shift, y, w, rows);
-    }
-    return;
-  }
-  if (type === 'Vertical Shake' || type === 'Horizontal Shake') {
-    const wave = Math.cos(seconds * 48) * amount * displacement;
-    target.translate(type === 'Horizontal Shake' ? w * .095 * wave : 0, type === 'Vertical Shake' ? h * .12 * wave : 0);
-  } else if (type === 'Stretch Out') {
-    target.translate(-w * amount * .55, h * amount * .5);
-    target.scale(1 + amount * 1.1, alpha);
-  } else if (type === 'Stretch In') {
-    const x = .33 + .67 * alpha;
-    const y = 1 + .38 * amount;
-    target.translate(w * (1 - x) / 2, h * (1 - y) / 2);
-    target.scale(x, y);
-  } else {
-    const strobe = type === 'Strobe';
-    seconds *= presetRatio(options, 'speed');
-    const wave = strobe ? Number((seconds * 2.8) % 1 < .32)
-      : (.5 + .5 * Math.cos(seconds * 13 + Math.sin(seconds * 4) * .7)) ** 2;
-    target.globalAlpha = opacity * (1 - (strobe ? .54 : .42) * wave * amount);
-    target.filter = 'brightness(' + (1 - .18 * wave * amount) + ')';
-  }
-  target.drawImage(image, 0, 0);
-}
-
-function drawShatterExit(target, image, amount) {
-  const { width: w, height: h } = image;
-  const columns = 5;
-  const rows = 4;
-  const vertex = (column, row) => [
-    w * (column + (column > 0 && column < columns ? .28 * Math.sin(column * 7 + row * 3) : 0)) / columns,
-    h * (row + (row > 0 && row < rows ? .28 * Math.cos(row * 7 + column * 3) : 0)) / rows
-  ];
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const a = vertex(column, row);
-      const b = vertex(column + 1, row);
-      const c = vertex(column + 1, row + 1);
-      const d = vertex(column, row + 1);
-      for (const points of [[a, b, c], [a, c, d]]) {
-        const x = (points[0][0] + points[1][0] + points[2][0]) / 3;
-        const y = (points[0][1] + points[1][1] + points[2][1]) / 3;
-        target.save();
-        target.translate(x + (x - w / 2) * amount * 1.55,
-          y + (y - h / 2) * amount + h * .46 * amount ** 2);
-        target.rotate(amount * Math.sin(column * 5 + row * 3 + x / w * 7));
-        target.translate(-x, -y);
-        target.beginPath();
-        target.moveTo(...points[0]);
-        target.lineTo(...points[1]);
-        target.lineTo(...points[2]);
-        target.closePath();
-        target.clip();
-        target.drawImage(image, 0, 0);
-        target.restore();
-      }
-    }
-  }
-}
-
-function drawSignalExit(target, image, animation) {
-  const { width: w, height: h } = image;
-  const { type, alpha, progress } = animation;
-  const amount = 1 - alpha;
-  target.globalAlpha *= clamp(progress * 2.5, 0, 1);
-  if (type === 'TV Off') {
-    const width = w * clamp(alpha / .4, 0, 1);
-    const height = h * Math.max(.006, clamp((alpha - .4) / .6, 0, 1) ** 2);
-    target.filter = 'brightness(' + (1 + 3 * Math.sin(Math.PI * amount)) + ')';
-    target.drawImage(image, (w - width) / 2, (h - height) / 2, width, height);
-  } else if (type === 'Shatter') {
-    if (amount < .005) target.drawImage(image, 0, 0);
-    else drawShatterExit(target, image, amount * presetRatio(animation.options, 'shift'));
-  } else if (type === 'Pixelate Out') {
-    const block = 1 + 54 * amount ** 2 * presetRatio(animation.options, 'pixel');
-    const width = Math.max(1, Math.round(w / block));
-    const height = Math.max(1, Math.round(h / block));
-    if (pixelateBuffer.canvas.width !== width) pixelateBuffer.canvas.width = width;
-    if (pixelateBuffer.canvas.height !== height) pixelateBuffer.canvas.height = height;
-    pixelateBuffer.clearRect(0, 0, width, height);
-    pixelateBuffer.drawImage(image, 0, 0, width, height);
-    target.imageSmoothingEnabled = false;
-    target.drawImage(pixelateBuffer.canvas, 0, 0, w, h);
-  } else {
-    const flash = Math.sin(Math.PI * amount) ** 6;
-    target.filter = 'brightness(' + (1 + flash * 6) + ') contrast(' + (1 - flash * .5) + ')';
-    target.drawImage(image, 0, 0);
-  }
-}
-
-function drawProjectedStrips(target, image, project, vertical = false) {
-  const { width: w, height: h } = image;
-  const axis = vertical ? h : w;
-  const cross = vertical ? w : h;
-  const strips = Math.min(140, Math.max(32, Math.ceil(axis / 10)));
-  let previous = project(0);
-  for (let i = 0; i < strips; i++) {
-    const next = project((i + 1) / strips);
-    const position = Math.round(previous.position);
-    const span = Math.round(next.position) - position;
-    if (span > 0) {
-      const size = cross * (previous.scale + next.scale) / 2;
-      const inset = (cross - size + (previous.offset ?? 0) + (next.offset ?? 0)) / 2;
-      if (vertical) {
-        target.drawImage(image, 0, axis * i / strips, w, axis / strips, inset, position, size, span);
-      } else {
-        target.drawImage(image, axis * i / strips, 0, axis / strips, h, position, inset, span, size);
-      }
-    }
-    previous = next;
-  }
-}
-
-function drawPerspectiveEntrance(target, image, { type, alpha }) {
-  const { width: w, height: h } = image;
-  const remaining = 1 - alpha;
-  const cx = w / 2;
-  const cy = h / 2;
-  if (type === '3D Zoom' || type === 'Tilt In') {
-    const vertical = type === 'Tilt In';
-    const axis = vertical ? h : w;
-    const angle = remaining * (vertical ? 1.16 : -.55);
-    const camera = axis * 1.8;
-    const distance = camera * (vertical ? 1 : 1 + .84 * remaining);
-    const project = u => {
-      const delta = axis * (u - .5);
-      const scale = camera / (distance - delta * Math.sin(angle));
-      return { position: axis / 2 + delta * Math.cos(angle) * scale, scale };
-    };
-    drawProjectedStrips(target, image, project, vertical);
-  } else if (type === 'Cube Flip') {
-    const angle = remaining * Math.PI / 2;
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
-    const camera = w * 2.8;
-    const project = (x, z) => {
-      const scale = (camera - cx) / (camera + x * s - z * c) * (.65 + .35 * alpha);
-      return { position: cx + (x * c + z * s) * scale, scale };
-    };
-    target.globalAlpha = remaining * .58;
-    target.filter = 'brightness(.63)';
-    drawProjectedStrips(target, image, u => project(-cx, w * (u - .5)));
-    target.globalAlpha = 1;
-    target.filter = 'brightness(' + (1 - .2 * s) + ')';
-    drawProjectedStrips(target, image, u => project(w * (u - .5), cx));
-  } else {
-    target.translate(cx - (type === 'Roll In' ? w * .72 * remaining : w * .14 * remaining), cy);
-    if (type === 'Roll In') {
-      target.rotate(-remaining * 1.65 * Math.PI);
-      target.scale(1 - .18 * remaining, 1 - .18 * remaining);
-    } else {
-      target.transform(1 - .2 * remaining, .24 * remaining, -.42 * remaining, 1 - .13 * remaining, 0, 0);
-    }
-    target.translate(-cx, -cy);
-    target.drawImage(image, 0, 0);
-  }
-}
-
-function drawAnimationLayer(target, layer, animation) {
-  if (animation.type === 'Dissolve') dissolveClipLayer(layer, animation.alpha);
-  target.save();
-  if (perspectiveAnimations.includes(animation.type)) {
-    drawPerspectiveEntrance(target, layer.canvas, animation);
-  } else if (animation.edge === 'exit' && ['TV Off', 'Shatter', 'Pixelate Out', 'Flash Out'].includes(animation.type)) {
-    drawSignalExit(target, layer.canvas, animation);
-  } else if ((animation.edge === 'exit' ? glitchExitAnimations : glitchAnimations).includes(animation.type)) {
-    drawGlitchAnimation(target, layer.canvas, animation);
-  } else if (animation.type === 'Page Turn') {
-    drawPageTurn(target, layer.canvas, animation.alpha);
-  } else if (animation.edge === 'exit' && (animation.type === 'Page Curl' || animation.type === 'Peel Off')) {
-    drawCurlExit(target, layer.canvas, animation);
-  } else if (animation.edge === 'exit' && animation.type === 'Whirlwind') {
-    drawWhirlwindExit(target, layer.canvas, animation);
-  } else if (animation.type === 'Fold In' || animation.type === 'Fold Out') {
-    if (animation.type === 'Fold Out') target.globalAlpha *= clamp(animation.progress * 4, 0, 1);
-    drawFoldEntrance(target, layer.canvas, animation.alpha, presetRatio(animation.options, 'fold'));
-  } else {
-    applyClipAnimation(target, animation);
-    target.drawImage(layer.canvas, 0, 0);
-    if (animation.type === 'Crystal Zoom') drawCrystalFacets(target, layer.canvas, animation.alpha);
-  }
-  target.restore();
-}
-
-function drawCameraCombo(target, image, type, progress, options) {
-  const { width: w, height: h } = image;
-  const smooth = progress * progress * (3 - 2 * progress);
-  const beat = Math.sin(progress * Math.PI);
-  const phase = progress * Math.PI * 2;
-  const travel = presetRatio(options, 'travel');
-  if (type === '3D Zoom' || type === '3D Zoom Pro') {
-    const pro = type === '3D Zoom Pro';
-    const angle = pro ? -.58 + smooth * 1.06 : -.24 * (1 - smooth);
-    const camera = w * 2.4;
-    const zoom = 1 + ((pro ? .85 : .78) + smooth * (pro ? .48 : .42) - 1) * presetRatio(options, 'zoom');
-    const project = u => {
-      const x = w * (u - .5);
-      const scale = zoom * camera / (camera - x * Math.sin(angle));
-      const offset = pro ? h * (.12 * Math.sin(phase) * (u - .5) - .047 * beat) : 0;
-      return { position: w / 2 + x * Math.cos(angle) * scale, scale, offset };
-    };
-    drawProjectedStrips(target, image, project);
-    return;
-  }
-  if (type === 'Distort Left' || type === 'Distort Right') {
-    const direction = type.endsWith('Left') ? -1 : 1;
-    const project = u => ({
-      position: w * (u + direction * beat * (.53 * u * (1 - u) + .046)),
-      scale: 1 + direction * (u - .5) * beat * .52,
-      offset: h * direction * (u - .5) * beat * .12
-    });
-    drawProjectedStrips(target, image, project);
-    return;
-  }
-  target.translate(w / 2, h / 2);
-  if (type === 'Stretch and Distort') {
-    target.transform(1 + .22 * beat, -.16 * Math.sin(phase), .24 * Math.sin(phase), 1 - .21 * beat, 0, 0);
-  } else if (type === 'Train') {
-    const track = progress ** 1.25 - .5;
-    const bob = Math.sin(phase * 4) * .017 + Math.sin(phase * 2) * .012;
-    target.translate(w * (.28 * track + .013 * Math.sin(phase * 3)) * travel, h * bob);
-    target.rotate(.062 * Math.sin(phase - .8));
-    const zoom = 1.055 + .24 * smooth;
-    target.scale(zoom, zoom);
-  } else {
-    const direction = type === 'Pan Left' ? -1 : 1;
-    target.translate(w * .24 * (smooth - .5) * direction * travel, 0);
-    target.scale(1.18, 1.18);
-  }
-  target.drawImage(image, -w / 2, -h / 2);
-}
-
-function drawSwirl(target, image, twist, falloff = 1) {
-  const { width: w, height: h } = image;
-  const radius = Math.hypot(w, h) / 2;
-  const rings = 12;
-  for (let i = 0; i < rings; i++) {
-    target.save();
-    target.translate(w / 2, h / 2);
-    target.beginPath();
-    target.arc(0, 0, radius * (i + 1) / rings, 0, Math.PI * 2);
-    if (i) target.arc(0, 0, radius * i / rings, 0, Math.PI * 2);
-    target.clip('evenodd');
-    const angle = (1 - i / rings) ** falloff * twist;
-    target.rotate(angle);
-    const c = Math.abs(Math.cos(angle));
-    const s = Math.abs(Math.sin(angle));
-    const scale = Math.max(c + s * h / w, c + s * w / h);
-    target.scale(scale, scale);
-    target.drawImage(image, -w / 2, -h / 2);
-    target.restore();
-  }
-}
-
-function drawRotationCombo(target, image, type, progress, options) {
-  const { width: w, height: h } = image;
-  const phase = progress * Math.PI * 2;
-  const smooth = progress * progress * (3 - 2 * progress);
-  const turn = presetRatio(options, 'turn');
-  if (type === 'Twirl' || type === 'Whirl') {
-    const twirl = type === 'Twirl';
-    const twist = twirl ? Math.sin(phase) * 2.2 : Math.sin(Math.PI * progress) * 3.45;
-    drawSwirl(target, image, twist * turn, twirl ? 2.6 : .72);
-    return;
-  }
-  let x = 0;
-  let y = 0;
-  let rotation = 0;
-  let sx = 1;
-  let sy = 1;
-  const pivot = type === 'Pirate Ship' ? h * .16 : h / 2;
-  if (type === 'Spinning Top') {
-    rotation = phase * 2;
-    sx = .86 + .1 * Math.abs(Math.cos(phase * 2));
-    sy = .86 + .12 * Math.abs(Math.sin(phase * 2));
-    y = h * .028 * Math.sin(phase * 3);
-  } else if (type === 'Spin and Zoom') {
-    rotation = -phase;
-    sx = sy = .57 + .69 * smooth;
-  } else if (type === 'Spin Rise' || type === 'Spin Fall') {
-    const sign = type === 'Spin Rise' ? -1 : 1;
-    y = sign * h * .49 * (smooth - .5);
-    rotation = sign * phase * 1.1;
-    sx = sy = .82 + .12 * Math.sin(progress * Math.PI);
-  } else if (type === 'Flip') {
-    sx = Math.cos(phase * 2);
-    sy = .89 + .11 * Math.abs(sx);
-    target.filter = 'brightness(' + (.69 + .31 * Math.max(0, sx)) + ')';
-  } else if (type === 'Roll') {
-    x = w * .60 * (progress - .5);
-    y = h * .08;
-    rotation = phase;
-    sx = sy = .79;
-  } else if (type === 'Ferris Wheel') {
-    x = w * .17 * Math.sin(phase);
-    y = -h * .23 * Math.cos(phase);
-    rotation = .12 * Math.sin(phase);
-    sx = sy = .76 + .1 * Math.cos(phase);
-  } else if (type === 'Pirate Ship') {
-    rotation = .64 * Math.sin(phase * 1.5 - .8);
-    sx = sy = .87;
-  } else {
-    x = w * .42 * (smooth - .5);
-    y = h * (.20 * Math.sin(phase * 1.5) - .08 * Math.cos(phase));
-    rotation = .52 * Math.cos(phase * 1.5);
-    sx = sy = .66 + .31 * progress;
-  }
-  target.translate(w / 2 + x, pivot + y);
-  target.rotate(rotation * turn);
-  target.scale(sx, sy);
-  target.drawImage(image, -w / 2, -pivot);
-}
-
-function drawSplitCombo(target, image, type, progress, options) {
-  const { width: w, height: h } = image;
-  const opening = Math.sin(Math.PI * progress);
-  const gap = opening * presetRatio(options, 'split');
-  if (type === 'Unfold') {
-    const unfold = progress * progress * (3 - 2 * progress);
-    drawFoldEntrance(target, image, .08 + .92 * unfold, presetRatio(options, 'fold'));
-    return;
-  }
-  if (type === 'Enlarge') {
-    const scale = 1 + (.54 * (1 - (1 - progress) ** 2) + .06 * opening) * presetRatio(options, 'zoom');
-    target.drawImage(image, w * (1 - scale) / 2, h * (1 - scale) / 2, w * scale, h * scale);
-    return;
-  }
-  if (type === 'Bisect') {
-    const top = w * .30;
-    const bottom = w * .68;
-    for (const side of [-1, 1]) {
-      target.save();
-      target.translate(side * w * .11 * gap, -side * h * .065 * gap);
-      target.beginPath();
-      target.moveTo(top, 0);
-      target.lineTo(bottom, h);
-      target.lineTo(side < 0 ? 0 : w, h);
-      target.lineTo(side < 0 ? 0 : w, 0);
-      target.closePath();
-      target.clip();
-      target.drawImage(image, 0, 0);
-      target.restore();
-    }
-    return;
-  }
-  const vertical = type === 'Split Vertical';
-  const split = Math.floor((vertical ? w : h) / 2);
-  const separation = Math.round((vertical ? w * .14 : h * .18) * gap);
-  if (vertical) {
-    target.drawImage(image, 0, 0, split, h, -separation, 0, split, h);
-    target.drawImage(image, split, 0, w - split, h, split + separation, 0, w - split, h);
-  } else {
-    target.drawImage(image, 0, 0, w, split, 0, -separation, w, split);
-    target.drawImage(image, 0, split, w, h - split, 0, split + separation, w, h - split);
-  }
-}
-
-function drawChainedCombo(target, image, type, progress) {
-  const { width: w, height: h } = image;
-  const entering = progress < .5;
-  const phase = entering ? progress * 2 : (progress - .5) * 2;
-  const ease = phase * phase * (3 - 2 * phase);
-  let scale = 1;
-  let angle = 0;
-  let x = 0;
-  let y = 0;
-  let stretch = 1;
-  if (type === 'Fade In + Zoom Out') {
-    if (entering) target.globalAlpha = ease;
-    else scale = 1 - .42 * ease;
-  } else if (type === 'Zoom In + Fade Out') {
-    if (entering) scale = .55 + .45 * ease;
-    else target.globalAlpha = 1 - ease;
-  } else if (type === 'Slide Left + Slide Right') {
-    x = w * (entering ? 1 - ease : ease);
-  } else if (type === 'Bounce In + Bounce Out') {
-    const t = entering ? phase : 1 - phase;
-    const displacement = Math.abs(Math.cos(t * Math.PI * 2.8)) * (1 - t) ** 2;
-    y = h * displacement * (entering ? -1 : 1);
-    stretch = 1 - .12 * Math.sin(Math.PI * t) * Math.abs(Math.sin(t * Math.PI * 3));
-  } else {
-    angle = -Math.PI * 2 * (entering ? ease : 1 - ease);
-    scale = 1 - .22 * Math.sin(Math.PI * phase);
-    stretch = 1 - .14 * Math.sin(Math.PI * phase) * Math.cos(angle);
-  }
-  target.translate(w / 2 + x, h / 2 + y);
-  target.rotate(angle);
-  target.scale(scale, scale * stretch);
-  target.drawImage(image, -w / 2, -h / 2);
-}
-
-function drawComboAnimation(target, image, type, progress, options) {
-  progress = presetProgress(progress, options);
-  const { width: w, height: h } = image;
-  const phase = progress * Math.PI * 2;
-  const pivotY = type === 'Pendulum' ? h * .16 : h / 2;
-  target.save();
-  if (cameraCombos.includes(type)) {
-    drawCameraCombo(target, image, type, progress, options);
-    target.restore();
-    return;
-  }
-  if (rotationCombos.includes(type)) {
-    drawRotationCombo(target, image, type, progress, options);
-    target.restore();
-    return;
-  }
-  if (splitCombos.includes(type)) {
-    drawSplitCombo(target, image, type, progress, options);
-    target.restore();
-    return;
-  }
-  if (chainedCombos.includes(type)) {
-    drawChainedCombo(target, image, type, progress);
-    target.restore();
-    return;
-  }
-  target.translate(w / 2, pivotY);
-  const motion = presetRatio(options, 'movement');
-  if (type === 'Zoom') {
-    const smooth = progress * progress * (3 - 2 * progress);
-    const scale = 1 + (.84 + .36 * smooth - 1) * presetRatio(options, 'zoom');
-    target.scale(scale, scale);
-  } else if (type === 'Bounce') {
-    const jump = Math.abs(Math.sin(phase)) * (1 - .6 * progress) * motion;
-    target.translate(0, -h * .15 * jump);
-    target.scale(1 + .09 * jump, 1 - .13 * jump);
-  } else if (type === 'Pendulum') {
-    target.rotate(Math.sin(phase * 1.5) * .34 * (1 - .45 * progress) * motion);
-  } else if (type === 'Wobble') {
-    target.translate(w * .046 * Math.sin(phase * 2) * motion, h * .028 * Math.cos(phase * 2) * motion);
-    target.rotate(.09 * Math.cos(phase * 2) * motion);
-    target.transform(1, .12 * Math.sin(phase * 2) * motion, .11 * Math.cos(phase * 2) * motion, 1, 0, 0);
-  } else {
-    const rock = Math.sin(phase) * motion;
-    const tilt = Math.abs(rock) * .29;
-    if (type === 'Rock Vertically') {
-      target.translate(0, h * .1 * rock);
-      target.transform(1, 0, .18 * rock, 1 - tilt, 0, 0);
-    } else {
-      target.translate(w * .1 * rock, 0);
-      target.transform(1 - tilt, .18 * rock, 0, 1, 0, 0);
-    }
-  }
-  target.drawImage(image, -w / 2, -pivotY);
-  target.restore();
 }
 
 function hasVisualTransform(clip) {
@@ -2332,7 +1312,7 @@ function drawAnimatedClip(target, media, clip, elapsed, matteOnly, withEdges, hi
     if (drawn) {
       if (activeBackground(clip)?.mode === 'remove' && personModel) target.clearRect(0, 0, frame.width, frame.height);
       if (combo) {
-        const progress = clamp(elapsed / length(clip), 0, 1);
+        const progress = comboPhase(clip, elapsed);
         const options = presetOptions(clip, 'combo', clip.combo);
         if (animation && !color) {
           const combined = animatedLayer(layer.canvas);
@@ -2377,31 +1357,8 @@ function drawMotionTransition(type, progress, context, layer) {
     } else if (family === 'Slide') {
       context.drawImage(context.canvas, travelX, travelY);
       context.drawImage(layer, incomingX, incomingY);
-    } else {
-      const trail = Math.sin(Math.PI * progress);
-      for (let i = 3; i >= 1; i--) {
-        context.globalAlpha = trail * (4 - i) * .09;
-        context.drawImage(layer, incomingX + x * w * .028 * i, incomingY + y * h * .028 * i);
-      }
-      context.globalAlpha = 1;
-      context.drawImage(layer, incomingX, incomingY);
     }
-    return;
   }
-
-  if (family === 'Whirl') {
-    context.globalAlpha = p;
-    drawSwirl(context, layer, Math.sin(Math.PI * p) * 2.8);
-    return;
-  }
-
-  const spin = family === 'Spin';
-  const scale = spin ? .55 + .45 * p : direction === 'In' ? .55 + .45 * p : 1.65 - .65 * p;
-  context.globalAlpha = p;
-  context.translate(w / 2, h / 2);
-  if (spin) context.rotate((direction === 'Clockwise' ? 1 : -1) * p * Math.PI * 2);
-  context.scale(scale, scale);
-  context.drawImage(layer, -w / 2, -h / 2);
 }
 
 function captureTransitionFrame(canvas) {
@@ -2417,38 +1374,6 @@ function captureTransitionFrame(canvas) {
   buffer.clearRect(0, 0, canvas.width, canvas.height);
   buffer.drawImage(canvas, 0, 0);
   return buffer.canvas;
-}
-
-function drawCameraTransition(type, progress, context, incoming) {
-  const { width: w, height: h } = context.canvas;
-  const outgoing = captureTransitionFrame(context.canvas);
-  const pulse = Math.sin(progress * Math.PI);
-  if (type === 'Shaky Inhale') {
-    const zoom = pulse * .17;
-    const x = Math.sin(progress * 83) * w * pulse * .027;
-    const y = Math.cos(progress * 109) * h * pulse * .023;
-    const blend = progress * progress * (3 - 2 * progress);
-    context.drawImage(outgoing, -w * zoom + x, -h * zoom + y, w * (1 + 2 * zoom), h * (1 + 2 * zoom));
-    context.globalAlpha = blend;
-    context.drawImage(incoming, -w * zoom - x, -h * zoom - y, w * (1 + 2 * zoom), h * (1 + 2 * zoom));
-    return;
-  }
-
-  const vertical = type === 'Vertical Blur';
-  const blend = vertical ? progress : progress ** 1.35;
-  context.globalAlpha = blend;
-  context.drawImage(incoming, 0, 0);
-  for (let i = 1; i <= 5; i++) {
-    const dx = vertical ? 0 : w * pulse * i * .009;
-    const dy = h * pulse * i * (vertical ? .025 : .004);
-    const padX = dx + w * pulse * .012;
-    const padY = dy + h * pulse * .012;
-    const alpha = pulse * .16 * (6 - i) / 5;
-    context.globalAlpha = alpha * (1 - blend);
-    context.drawImage(outgoing, -padX - dx, -padY + dy, w + 2 * padX, h + 2 * padY);
-    context.globalAlpha = alpha * blend;
-    context.drawImage(incoming, -padX + dx, -padY - dy, w + 2 * padX, h + 2 * padY);
-  }
 }
 
 function drawCubeTransition(context, incoming, progress) {
@@ -2522,29 +1447,7 @@ function drawRevealTransition(type, progress, context, incomingContext) {
   }
 }
 
-function drawRhythmTransition(type, progress, context, incoming, beat) {
-  const { width: w, height: h } = context.canvas;
-  const outgoing = captureTransitionFrame(context.canvas);
-  const pulse = type === 'Beat Sync'
-    ? Math.max(0, 1 - Math.abs(progress - beat) / .18) * Math.sin(Math.PI * progress)
-    : Math.sin(Math.PI * progress) ** 2;
-  const blend = type === 'Beat Sync'
-    ? clamp(.5 + (progress - beat) / .24, 0, 1)
-    : clamp((progress - .35) / .65, 0, 1) ** 1.4;
-  const zoom = pulse * (type === 'Beat Sync' ? .09 : .14);
-  const scale = 1 + 2 * zoom;
-  context.drawImage(outgoing, -w * zoom, -h * zoom, w * scale, h * scale);
-  context.globalAlpha = blend;
-  context.drawImage(incoming, -w * zoom, -h * zoom, w * scale, h * scale);
-  if (type === 'Beat Sync') {
-    context.globalAlpha = pulse * .19;
-    context.fillStyle = '#ddedff';
-    context.fillRect(0, 0, w, h);
-  }
-}
-
 function drawTransition(type, progress, context, transitionContext, { beat = .62, suggestion = 'Cross Dissolve' } = {}) {
-  const { width: w, height: h } = context.canvas;
   const transitionLayer = transitionContext.canvas;
   if (progress <= 0) return;
   if (progress >= 1) {
@@ -2553,45 +1456,17 @@ function drawTransition(type, progress, context, transitionContext, { beat = .62
   }
   if (type === 'AI-assisted') type = suggestion;
   context.save();
-  if (type === 'Speed Ramp' || type === 'Beat Sync') {
-    drawRhythmTransition(type, progress, context, transitionLayer, beat);
+  if (usesFxTransition(type)) {
+    drawFxTransition(type, progress, context, transitionContext, { beat });
   } else if (motionPresets.includes(type)) {
     drawMotionTransition(type, progress, context, transitionLayer);
-  } else if (cameraPresets.includes(type)) {
-    drawCameraTransition(type, progress, context, transitionLayer);
   } else if (revealPresets.includes(type)) {
     drawRevealTransition(type, progress, context, transitionContext);
-  } else if (type === 'RGB Split') {
-    context.globalAlpha = progress;
-    context.drawImage(transitionLayer, 0, 0);
-    context.globalAlpha = 1;
-    drawAnimatedEffect(context, 'RGB Split', progress, Math.sin(progress * Math.PI));
-  } else if (type === 'Flicker') {
-    const pulse = Math.sin(progress * Math.PI);
-    context.globalAlpha = clamp(progress + Math.sin(progress * Math.PI * 6) * pulse * .32, 0, 1);
-    context.drawImage(transitionLayer, 0, 0);
-    const exposureDip = (.5 + .5 * Math.cos((progress - .25) * Math.PI * 4)) ** 6;
-    context.globalAlpha = .34 * pulse * exposureDip;
-    context.fillStyle = '#111820';
-    context.fillRect(0, 0, w, h);
   } else if (type === 'Cross Dissolve') {
     context.globalAlpha = progress;
     context.drawImage(transitionLayer, 0, 0);
-  } else if (type === 'Luma Wipe') {
-    const { width, height } = lumaMask;
-    lumaContext.clearRect(0, 0, width, height);
-    lumaContext.drawImage(context.canvas, 0, 0, width, height);
-    const mask = lumaContext.getImageData(0, 0, width, height);
-    for (let i = 0; i < mask.data.length; i += 4) {
-      const luma = (mask.data[i] * .2126 + mask.data[i + 1] * .7152 + mask.data[i + 2] * .0722) / 255;
-      mask.data[i + 3] = 255 * clamp((progress * 1.16 - (1 - luma)) / .16, 0, 1);
-    }
-    lumaContext.putImageData(mask, 0, 0);
-    transitionContext.globalCompositeOperation = 'destination-in';
-    transitionContext.drawImage(lumaMask, 0, 0, w, h);
-    transitionContext.globalCompositeOperation = 'source-over';
-    context.drawImage(transitionLayer, 0, 0);
   } else if (type === 'Page Curl') {
+    const { width: w, height: h } = context.canvas;
     const fold = Math.sin(progress * Math.PI) * w * .16;
     const x = w * (1 - progress);
     context.beginPath();
@@ -2614,25 +1489,6 @@ function drawTransition(type, progress, context, transitionContext, { beat = .62
     context.quadraticCurveTo(x + fold * .8, h * .72, x + fold, 0);
     context.closePath();
     context.fill();
-  } else if (type === 'RGB Glitch') {
-    const pulse = Math.sin(progress * Math.PI);
-    context.globalAlpha = progress;
-    context.drawImage(transitionLayer, 0, 0);
-    const band = Math.ceil(h / 15);
-    const phase = Math.floor(progress * 23);
-    for (let i = 0; i < 15; i++) {
-      const shift = Math.round(Math.sin(i * 5.7 + phase * 2.4) * w * .055 * pulse);
-      const y = i * band;
-      const rows = Math.min(band, h - y);
-      if (rows <= 0) break;
-      context.globalAlpha = pulse * .85;
-      context.drawImage(transitionLayer, 0, y, w, rows, shift, y, w, rows);
-      context.globalAlpha = pulse * .35;
-      context.globalCompositeOperation = 'screen';
-      context.fillStyle = ['#ff0937', '#00ff90', '#2347ff'][(i + phase) % 3];
-      context.fillRect(0, y + Math.floor(rows * .3), w, Math.max(1, Math.floor(rows * .18)));
-      context.globalCompositeOperation = 'source-over';
-    }
   }
   context.restore();
 }
@@ -2671,6 +1527,7 @@ function history(from, to) {
   pause();
   to.push(snapshot());
   const state = from.pop();
+  migrateAllPresets(state.clips);
   clips = state.clips;
   syncRemovedAssets(state.removedAssets ?? []);
   if (state.selected !== undefined && clips.some(clip => clip.id === state.selected)) selected = state.selected;
@@ -2765,6 +1622,7 @@ function renderFrame(position, running = false, preciseSeek = false) {
     const entry = incomingMedia(extraAsset, 'ov:' + extra.id);
     extraEntries.add(entry);
     syncIncoming(entry, extra.start + position - extra.at, running && !preciseSeek);
+    setCloneAudio(entry, clipOutputVolume(extra, clamp(extra.start + position - extra.at, 0, extraAsset.duration)));
     extraFrames.push({ clip: extra, source: incomingSource(entry) });
   }
   for (const key of [...incomingClones.keys()]) {
@@ -3141,7 +1999,8 @@ function renderPresets() {
     preview.setAttribute('aria-hidden', 'true');
     const output = preview.getContext('2d');
     const paint = elapsed => paintPreview(output, elapsed);
-    const poster = beatFlashEffects.includes(type) || (kind === 'effect' && ['Strobe', 'Flash', 'Lightning'].includes(type)) ? .07
+    const poster = beatFlashEffects.includes(type) || (kind === 'effect' && ['Strobe', 'Flash'].includes(type)) ? .07
+      : kind === 'effect' && type === 'Lightning' ? .69 // the first strike lands at 0.64 s
       : type === 'Beat Sync' ? .87 : .55;
     if (type === 'AI-assisted') tile.title = 'Choose a transition using local image analysis';
     paint(poster);
@@ -3174,7 +2033,8 @@ function renderPresets() {
     const label = document.createElement('span');
     label.textContent = kind === 'effect' ? effectPresetLabel(type) : type;
     tile.append(preview, label);
-    const panel = kind === 'effect' ? (trendingEffects.includes(type) ? 'trendingEffectPresets'
+    const panel = kind === 'effect' ? (photoEffects.includes(type) ? 'photoEffectPresets'
+      : trendingEffects.includes(type) ? 'trendingEffectPresets'
       : glitchVideoEffects.includes(type) ? 'glitchEffectPresets'
       : lightVideoEffects.includes(type) ? 'lightEffectPresets'
       : blurVideoEffects.includes(type) ? 'blurEffectPresets'
@@ -3216,6 +2076,7 @@ function renderPresets() {
       else notify('Drag the preset onto a cut, or select the clip before a cut.');
     });
   }
+  $('photoEffectsGroup').hidden = !photoEffects.length;
   for (const effect of animatedEffects) {
     const isSubject = subjectEffects.includes(effect);
     const paint = (output, elapsed) => {
@@ -3267,9 +2128,10 @@ function clearPresetDrop() {
   document.querySelector('.cut-drop-target')?.classList.remove('cut-drop-target');
   document.querySelector('.effect-drop-target')?.classList.remove('effect-drop-target');
   document.querySelector('.animation-drop-target')?.classList.remove('animation-drop-target');
+  document.querySelector('.drop-refused')?.classList.remove('drop-refused');
 }
 
-function presetDropTarget(event, track) {
+function presetDropTarget(event, track, overlay = false) {
   if (event.dataTransfer.types.includes(animationDragTypes[track])) {
     const bar = event.target.closest('[data-animation-clip]');
     const target = bar ? document.querySelector('.clip[data-id="' + CSS.escape(bar.dataset.animationClip) + '"]')
@@ -3281,9 +2143,17 @@ function presetDropTarget(event, track) {
     const target = event.target.closest('.clip.picture');
     return target && { target, highlight: 'effect-drop-target', mime: effectDragType };
   }
+  if (overlay) {
+    // Transitions belong to the main track only.
+    if (!event.dataTransfer.types.includes(transitionDragType)) return null;
+    const target = event.target.closest('.clip');
+    return target && { target, highlight: 'drop-refused', mime: transitionDragType, refused: true };
+  }
   const target = cutDropTarget(event);
   return target && { target, highlight: 'cut-drop-target', mime: transitionDragType };
 }
+
+const transitionRefusal = 'Transitions can only go between clips on the main track.';
 
 // Assets removed from the bin stay here so Undo can bring them back. History entries list the ids that were removed.
 const removedAssets = new Map();
@@ -4252,8 +3122,7 @@ function inspector() {
       const select = document.createElement('select');
       select.add(new Option('None', ''));
       for (const option of Object.keys(options)) {
-        const name = option === 'Neon Outline' ? 'Neon Outline (Body)' : option;
-        select.add(new Option(name, option));
+        select.add(new Option(option, option));
       }
       select.value = clip[property] ?? '';
       select.onchange = () => {
@@ -4655,6 +3524,7 @@ function syncVideoTracks() {
     nextLane.parentElement.insertBefore(lane, nextLane);
     videoTrackRows.set(track, { lane, label });
     connectTrackMixerRow(label);
+    connectPresetLane(lane, 'visual');
   }
 }
 
@@ -4678,6 +3548,7 @@ function updateHistoryButtons() {
 
 function refresh() {
   // The one place that keeps video and audio lanes overlap-free, whichever edit got us here.
+  migrateAllPresets(clips);
   normalizeVideoTracks(clips);
   resolveAllTracks(clips);
   const liveTracks = usedVideoTracks(clips);
@@ -5192,7 +4063,7 @@ async function renderExport() {
     await Promise.all([...details].map(loadBodyDetailModel));
     const order = videoTrackOrder();
     const beatAssets = new Set();
-    if (clips.some(clip => beatFlashEffects.includes(clip.effect))) {
+    if (clips.some(clip => (beatFlashEffects.includes(clip.effect) || beatBurstEffects.includes(clip.effect)))) {
       for (const asset of effectAudioAssets()) beatAssets.add(asset);
     }
     for (const clip of order) {
@@ -5351,6 +4222,7 @@ $('lanes').onclick = event => {
   }
 };
 connectTimelineRange();
+connectPanelResize();
 connectTimelineEdit();
 connectShortcuts();
 connectEditMenu();
@@ -5385,24 +4257,36 @@ $('cutRemove').onclick = () => {
 };
 $('scroll').addEventListener('scroll', syncCutMenu);
 $('scroll').addEventListener('scroll', scheduleAudioWaveforms, { passive: true });
-for (const lane of document.querySelectorAll('[data-track="visual"], [data-track="title"]')) {
-  const track = lane.dataset.track;
+function connectPresetLane(lane, track = lane.dataset.track) {
+  const overlay = lane.classList.contains('video-extra');
+  let refusedShown = false;
   lane.ondragover = event => {
-    const drop = presetDropTarget(event, track);
+    const drop = presetDropTarget(event, track, overlay);
     clearPresetDrop();
     if (!drop) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
     drop.target.classList.add(drop.highlight);
+    if (drop.refused) {
+      event.dataTransfer.dropEffect = 'none';
+      if (!refusedShown) notify(transitionRefusal);
+      refusedShown = true;
+      return;
+    }
+    event.dataTransfer.dropEffect = 'copy';
   };
   lane.ondragleave = event => {
-    if (!lane.contains(event.relatedTarget)) clearPresetDrop();
+    if (!lane.contains(event.relatedTarget)) {
+      clearPresetDrop();
+      refusedShown = false;
+    }
   };
   lane.ondrop = event => {
-    const drop = presetDropTarget(event, track);
+    const drop = presetDropTarget(event, track, overlay);
     clearPresetDrop();
+    refusedShown = false;
     if (!drop) return;
     event.preventDefault();
+    if (drop.refused) return notify(transitionRefusal);
     const { target, mime } = drop;
     const payload = event.dataTransfer.getData(mime);
     const clip = clips.find(item => item.id === (target.dataset.cut ?? target.dataset.id));
@@ -5417,6 +4301,7 @@ for (const lane of document.querySelectorAll('[data-track="visual"], [data-track
     }
   };
 }
+for (const lane of document.querySelectorAll('[data-track="visual"], [data-track="title"]')) connectPresetLane(lane);
 for (const control of ['snap', 'magnet']) {
   const button = $(control);
   button.onclick = () => button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
@@ -5501,8 +4386,11 @@ window.addEventListener('keydown', event => {
   else if (event.key === 'Delete') remove();
   else timelineEditKey(event);
 });
+let lastLanesWidth = $('scroll').clientWidth;
 window.addEventListener('resize', () => {
-  if (!zoomChosen) fitZoom();
+  const lanesWidth = $('scroll').clientWidth;
+  if (!zoomChosen && lanesWidth !== lastLanesWidth) fitZoom();
+  lastLanesWidth = lanesWidth;
   renderTimeline();
   updatePosition();
 });

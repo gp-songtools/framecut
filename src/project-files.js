@@ -185,6 +185,7 @@ function installProject(state, projectAssets, projectBackgrounds, nextTrack) {
   for (const [key, asset] of projectAssets) assets.set(key, asset);
   backgroundImages.clear();
   for (const [key, image] of projectBackgrounds) backgroundImages.set(key, image);
+  migrateAllPresets(state.clips);
   clips = state.clips;
   trackMix = { ...defaultTrackMix(), ...state.trackMix };
   nextAudioTrackNumber = nextTrack;

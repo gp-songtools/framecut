@@ -187,33 +187,32 @@ function categoryLabel(name) {
 
 function animationGroups(property, clip) {
   if (property === 'textLoop') return [
-    ['Waves & Floats', textLoopPresets], ['Jitters and Shakes', textJitterLoops], ['Spins and Swings', textSpinLoops],
-    ['Color and Highlight Loops', textColorLoops]
+    ['Waves and floats', textLoopPresets], ['Jitters and shakes', textJitterLoops], ['Spins and swings', textSpinLoops],
+    ['Color and highlight loops', textColorLoops]
   ];
   if (property === 'textIn' || property === 'textOut') {
     const wipe = property === 'textIn' ? 'Wipe In' : 'Wipe Out';
     return [
-      ['Typography & Character By Character', textTypingPresets],
-      ['Kinetic and Bouncy', textKineticPresets],
-      ['Slides and Reveals', [...textRevealPresets.slice(0, 4), wipe, ...textRevealPresets.slice(4)]],
-      ['Blurs and Glows', [...(property === 'textIn' ? ['Blur In', 'Glow In'] : ['Blur Out']), ...textGlowPresets]],
-      ['3D and Perspective', textPerspectivePresets],
-      ['Glitch & Distortion', [property === 'textIn' ? 'Glitch In' : 'Glitch Out', ...textGlitchPresets]]
+      ['Typography and character by character', textTypingPresets],
+      ['Kinetic and bouncy', textKineticPresets],
+      ['Slides and reveals', [...textRevealPresets.slice(0, 4), wipe, ...textRevealPresets.slice(4)]],
+      ['Blurs and glows', [...(property === 'textIn' ? ['Blur Text In', 'Glow In'] : ['Blur Text Out']), ...textGlowPresets]],
+      ['3D and perspective', textPerspectivePresets],
+      ['Glitch and distortion', [property === 'textIn' ? 'Glitch Text In' : 'Glitch Text Out', ...textGlitchPresets]]
     ];
   }
   if (property === 'combo') return Object.entries(comboGroups);
   const fades = property === 'exit'
-    ? ['Fades & Blurs', ['Opacity Fade', 'Blur', 'Focus', 'Black', 'White', 'Dissolve', 'Mini-Zoom + Fade']]
+    ? ['Fades & Blurs', ['Opacity Fade', 'Blur', 'Focus', 'Black', 'White', 'Dissolve']]
     : ['Fades and Dissolves', [...fadeAnimations, 'Black', 'White']];
   const groups = [fades];
   const image = isImageAnimationClip(clip);
-  if (property === 'entrance') groups.push(['Motion', motionAnimations]);
   if (property === 'exit') groups.push(['Zooms & Shrinks', zoomExitAnimations],
     ['Slides & Wipes', [...slideExitAnimations, 'Slide + Fade', ...(image ? ['Lens Close'] : [])]],
     ['Spins & Drops', rotationExitAnimations],
     ['Glitch & Distortion', glitchExitAnimations]);
   if (property === 'entrance') groups.push(
-    ['Zooms & Scales', zoomAnimations], ['Slides & Swipes', image ? [...slideAnimations, 'Lens Open'] : slideAnimations],
+    ['Zooms & Scales', zoomAnimations], ['Slides & Swipes', [...slideAnimations, ...motionAnimations, ...(image ? ['Lens Open'] : [])]],
     ['Rotations & Spins', rotationAnimations], ['Glitch & Distortion', glitchAnimations],
     ['3D and Perspective', perspectiveAnimations]
   );
@@ -226,7 +225,9 @@ function animationLabel(property, type) {
   if (type === 'Opacity Fade') return leaving ? 'Fade Out (opacity)' : 'Fade in (opacity)';
   if (type === 'Dissolve' && property === 'exit') return 'Dissolve Out';
   if (type === 'Blur' || type === 'Focus') return type + (leaving ? ' Out' : ' In');
-  if (leaving && (type === 'Wave In' || type === 'Drop In')) return type.replace(/ In$/, ' Out');
+  // Text 'Drop In' leaves as 'Text Drop Out' so it never shares a tile label with the video exit 'Drop Out'.
+  if (leaving && type === 'Drop In') return 'Text Drop Out';
+  if (leaving && type === 'Wave In') return 'Wave Out';
   return type;
 }
 
@@ -240,7 +241,7 @@ function currentPreset(clip, property) {
 function previewSelectedAnimation(clip, property) {
   pause();
   if (property === 'combo' || property === 'textLoop') {
-    seek(clip.at + length(clip) / 4);
+    seek(clip.at + (property === 'combo' ? Math.min(comboCycle(clip), length(clip)) : length(clip)) / 4);
     return;
   }
   const text = clip.track === 'title';
@@ -479,7 +480,7 @@ function playAnimationPreview(clip, property, timing) {
   const end = clip.at + length(clip);
   const start = timing?.leaving ? Math.max(clip.at, end - timing.current - .18) : clip.at;
   const stop = timing && !timing.leaving ? Math.min(end, start + timing.current + .18)
-    : property === 'textLoop' ? Math.min(end, start + 5) : end;
+    : property === 'textLoop' ? Math.min(end, start + 5) : property === 'combo' ? Math.min(end, start + comboCycle(clip) * 2) : end;
   pause();
   return startPreviewPlayback({ start, end: stop });
 }
@@ -526,7 +527,13 @@ function animationSettings(clip, field) {
         else previewSelectedAnimation(clip, property);
       }
     };
-    if (property !== 'textLoop') {
+    if (property === 'combo') {
+      inspectorSliderField('Combo cycle (s)', comboCycle(clip), .5, 20, value => {
+        clip.comboDuration = value;
+        cueIfOutside();
+      }, '.01', section);
+    }
+    if (property !== 'textLoop' && property !== 'combo') {
       const row = document.createElement('label');
       row.className = 'field visual-choice';
       row.textContent = label + ' easing';
