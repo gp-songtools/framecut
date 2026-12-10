@@ -1153,10 +1153,7 @@ function drawMagicBrush(target, elapsed, strength, surface, subject) {
   layer.globalAlpha = 1;
   // Keep the painting on the person, then lay a ribbon of colour strokes along the edge itself.
   layer.globalCompositeOperation = 'destination-in';
-  layer.save();
-  layer.scale(half, half);
   drawBodyMaskImage(layer, body, edge.canvas);
-  layer.restore();
   layer.globalCompositeOperation = 'source-over';
   const contours = projectedBodyContours(body, subject, edge, 0, 0);
   const step = Math.max(6, spacing * 1.8);
