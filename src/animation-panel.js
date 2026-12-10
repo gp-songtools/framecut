@@ -207,13 +207,12 @@ function animationGroups(property, clip) {
     : ['Fades and Dissolves', [...fadeAnimations, 'Black', 'White']];
   const groups = [fades];
   const image = isImageAnimationClip(clip);
-  if (property === 'entrance') groups.push(['Motion', motionAnimations]);
   if (property === 'exit') groups.push(['Zooms & Shrinks', zoomExitAnimations],
     ['Slides & Wipes', [...slideExitAnimations, 'Slide + Fade', ...(image ? ['Lens Close'] : [])]],
     ['Spins & Drops', rotationExitAnimations],
     ['Glitch & Distortion', glitchExitAnimations]);
   if (property === 'entrance') groups.push(
-    ['Zooms & Scales', zoomAnimations], ['Slides & Swipes', image ? [...slideAnimations, 'Lens Open'] : slideAnimations],
+    ['Zooms & Scales', zoomAnimations], ['Slides & Swipes', [...slideAnimations, ...motionAnimations, ...(image ? ['Lens Open'] : [])]],
     ['Rotations & Spins', rotationAnimations], ['Glitch & Distortion', glitchAnimations],
     ['3D and Perspective', perspectiveAnimations]
   );
@@ -242,7 +241,7 @@ function currentPreset(clip, property) {
 function previewSelectedAnimation(clip, property) {
   pause();
   if (property === 'combo' || property === 'textLoop') {
-    seek(clip.at + length(clip) / 4);
+    seek(clip.at + (property === 'combo' ? Math.min(comboCycle(clip), length(clip)) : length(clip)) / 4);
     return;
   }
   const text = clip.track === 'title';
@@ -481,7 +480,7 @@ function playAnimationPreview(clip, property, timing) {
   const end = clip.at + length(clip);
   const start = timing?.leaving ? Math.max(clip.at, end - timing.current - .18) : clip.at;
   const stop = timing && !timing.leaving ? Math.min(end, start + timing.current + .18)
-    : property === 'textLoop' ? Math.min(end, start + 5) : end;
+    : property === 'textLoop' ? Math.min(end, start + 5) : property === 'combo' ? Math.min(end, start + comboCycle(clip) * 2) : end;
   pause();
   return startPreviewPlayback({ start, end: stop });
 }
@@ -528,7 +527,13 @@ function animationSettings(clip, field) {
         else previewSelectedAnimation(clip, property);
       }
     };
-    if (property !== 'textLoop') {
+    if (property === 'combo') {
+      inspectorSliderField('Combo cycle (s)', comboCycle(clip), .5, 20, value => {
+        clip.comboDuration = value;
+        cueIfOutside();
+      }, '.01', section);
+    }
+    if (property !== 'textLoop' && property !== 'combo') {
       const row = document.createElement('label');
       row.className = 'field visual-choice';
       row.textContent = label + ' easing';

@@ -1312,7 +1312,7 @@ function drawAnimatedClip(target, media, clip, elapsed, matteOnly, withEdges, hi
     if (drawn) {
       if (activeBackground(clip)?.mode === 'remove' && personModel) target.clearRect(0, 0, frame.width, frame.height);
       if (combo) {
-        const progress = clamp(elapsed / length(clip), 0, 1);
+        const progress = comboPhase(clip, elapsed);
         const options = presetOptions(clip, 'combo', clip.combo);
         if (animation && !color) {
           const combined = animatedLayer(layer.canvas);

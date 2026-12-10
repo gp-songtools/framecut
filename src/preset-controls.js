@@ -176,13 +176,14 @@ function animationControlNames(slot, type) {
     return textColorLoops.includes(type) || ['Flicker Loop', 'Strobe Loop', 'Glitch Loop'].includes(type) ? ['speed'] : ['speed', 'movement'];
   }
   if (slot === 'combo') {
-    if (['Bisect', 'Split Horizontal', 'Split Vertical'].includes(type)) return ['pace', 'split'];
-    if (type === 'Unfold') return ['pace', 'fold'];
-    if (['Pan Left', 'Pan Right', 'Train'].includes(type)) return ['pace', 'travel'];
-    if (['Zoom', 'Enlarge', '3D Zoom Pulse', '3D Zoom Pro'].includes(type)) return ['pace', 'zoom'];
-    if (['Bounce', 'Pendulum', 'Wobble', 'Rock Vertically', 'Rock Horizontally'].includes(type)) return ['pace', 'movement'];
-    if (rotationCombos.includes(type) && type !== 'Flip Over') return ['pace', 'turn'];
-    return ['pace'];
+    // Combos repeat on their own cycle (clip.comboDuration), so they have no Pacing control.
+    if (['Bisect', 'Split Horizontal', 'Split Vertical'].includes(type)) return ['split'];
+    if (type === 'Unfold') return ['fold'];
+    if (['Pan Left', 'Pan Right', 'Train'].includes(type)) return ['travel'];
+    if (['Zoom', 'Enlarge', '3D Zoom Pulse', '3D Zoom Pro'].includes(type)) return ['zoom'];
+    if (['Bounce', 'Pendulum', 'Wobble', 'Rock Vertically', 'Rock Horizontally'].includes(type)) return ['movement'];
+    if (rotationCombos.includes(type) && type !== 'Flip Over') return ['turn'];
+    return [];
   }
   if (slot === 'textIn' || slot === 'textOut') {
     if (textTypingPresets.includes(type)) return ['pace', 'stagger'];
