@@ -691,6 +691,32 @@ function textNoise() {
   return textNoiseTile = canvas;
 }
 
+// Red and blue copies of the text pulled apart (used by RGB Split Text).
+function drawColorSeparation(target, image, amount, radial, displacement = 1) {
+  const { width: w, height: h } = image;
+  const channel = cutoutLayer(target.canvas);
+  const opacity = target.globalAlpha;
+  target.drawImage(image, 0, 0);
+  target.globalCompositeOperation = 'screen';
+  for (const [color, sign] of [['#ff0000', -1], ['#0000ff', 1]]) {
+    channel.clearRect(0, 0, w, h);
+    channel.drawImage(image, 0, 0);
+    channel.globalCompositeOperation = 'multiply';
+    channel.fillStyle = color;
+    channel.fillRect(0, 0, w, h);
+    channel.globalCompositeOperation = 'destination-in';
+    channel.drawImage(image, 0, 0);
+    channel.globalCompositeOperation = 'source-over';
+    target.globalAlpha = opacity * amount * .8;
+    if (radial) {
+      const scale = 1 + sign * amount * .13 * displacement;
+      target.drawImage(channel.canvas, w * (1 - scale) / 2, h * (1 - scale) / 2, w * scale, h * scale);
+    } else {
+      target.drawImage(channel.canvas, sign * w * amount * .045 * displacement, -sign * h * amount * .011 * displacement);
+    }
+  }
+}
+
 function drawTextGlitch(target, image, style, elapsed, extent) {
   const { width: w, height: h } = image;
   const t = clamp(style.progress, 0, 1);
