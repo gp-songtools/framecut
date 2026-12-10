@@ -4223,6 +4223,7 @@ $('lanes').onclick = event => {
 };
 connectTimelineRange();
 connectPanelResize();
+connectTimelineHScroll();
 connectTimelineEdit();
 connectShortcuts();
 connectEditMenu();
