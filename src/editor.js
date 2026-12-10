@@ -3962,6 +3962,8 @@ function splitClipAtPlayhead(clip) {
   delete clip.transition;
   delete right.fadeIn;
   delete right.entrance;
+  delete clip.overlayOut;
+  delete right.overlayIn;
   delete right.textIn;
   clips.splice(clips.indexOf(clip) + 1, 0, right);
   return right;

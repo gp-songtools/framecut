@@ -813,3 +813,63 @@ function stickerMotion(clip, elapsed) {
   }
   return result;
 }
+
+// In / Out animations for stickers and overlays (clip.overlayIn / overlayOut), a pure function of clip time.
+// Returns scale and alpha multipliers and dy (fraction of the frame height). Every In is at rest by p = .95
+// (settle = (1-p)^3); every Out starts at rest (ease-in q^2) and is invisible at its end.
+const overlayInChoices = [['Fade in', 'Fade in'], ['Grow', 'Grow'], ['Slide up', 'Slide up'], ['Zoom in', 'Zoom in']];
+const overlayOutChoices = [['Fade out', 'Fade out'], ['Shrink', 'Shrink'], ['Slide down', 'Slide down'], ['Zoom out', 'Zoom out']];
+
+function overlayEdgeDurations(clip) {
+  const length = Math.max(0, (clip.end ?? 0) - (clip.start ?? 0));
+  let inLength = clip.overlayIn ? Math.max(0, clip.overlayInDuration ?? .5) : 0;
+  let outLength = clip.overlayOut ? Math.max(0, clip.overlayOutDuration ?? .5) : 0;
+  if (inLength + outLength > length && inLength + outLength > 0) {
+    const share = length / (inLength + outLength);
+    inLength *= share;
+    outLength *= share;
+  }
+  return { length, inLength, outLength };
+}
+
+function overlayEdgeAt(clip, elapsed) {
+  const result = { scale: 1, alpha: 1, dy: 0 };
+  if (clip.track !== 'overlay' || (!clip.overlayIn && !clip.overlayOut)) return result;
+  const { length, inLength, outLength } = overlayEdgeDurations(clip);
+  const t = elapsed - (clip.start ?? 0);
+  const smooth = v => v * v * (3 - 2 * v);
+  if (clip.overlayIn && inLength > 0 && t < inLength) {
+    const p = Math.min(1, Math.max(0, t / inLength));
+    const settle = p >= 1 ? 0 : Math.pow(1 - p, 3);
+    if (clip.overlayIn === 'Fade in') {
+      result.alpha *= smooth(p);
+    } else if (clip.overlayIn === 'Grow') {
+      const back = 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2);
+      result.scale *= p >= 1 ? 1 : Math.max(0, back);
+      result.alpha *= Math.min(1, p * 4);
+    } else if (clip.overlayIn === 'Slide up') {
+      result.dy += .15 * settle;
+      result.alpha *= smooth(p);
+    } else if (clip.overlayIn === 'Zoom in') {
+      result.scale *= 1 + .6 * settle;
+      result.alpha *= smooth(p);
+    }
+  }
+  if (clip.overlayOut && outLength > 0 && t > length - outLength) {
+    const q = Math.min(1, Math.max(0, (t - (length - outLength)) / outLength));
+    const ease = q * q;
+    const fade = 1 - smooth(q);
+    if (clip.overlayOut === 'Fade out') {
+      result.alpha *= fade;
+    } else if (clip.overlayOut === 'Shrink') {
+      result.scale *= 1 - ease;
+    } else if (clip.overlayOut === 'Slide down') {
+      result.dy += .15 * ease;
+      result.alpha *= fade;
+    } else if (clip.overlayOut === 'Zoom out') {
+      result.scale *= 1 + .6 * ease;
+      result.alpha *= fade;
+    }
+  }
+  return result;
+}

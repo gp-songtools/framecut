@@ -74,14 +74,15 @@ function overlayPose(clip, elapsed, { width, height }) {
   const scale = transform.overlaySize / 100 * (clip.track === 'overlay' || !clip.track ? Math.min(width, height) : 1);
   const motionSize = title ? scale * clip.size * 2 : clip.track === 'visual' ? scale * Math.min(width, height) : scale;
   const motion = stickerMotion(clip, elapsed);
-  const offsetY = motion.bob * motionSize * .14;
+  const edge = overlayEdgeAt(clip, elapsed);
+  const offsetY = motion.bob * motionSize * .14 + edge.dy * height;
   return {
     x: width * transform.overlayX / 100,
     y: height * transform.overlayY / 100 + offsetY,
     offsetY,
     angle: (transform.overlayRotation + motion.angle) * Math.PI / 180,
-    opacity: transform.overlayOpacity / 100 * motion.alpha,
-    scale: scale * motion.scale,
+    opacity: transform.overlayOpacity / 100 * motion.alpha * edge.alpha,
+    scale: scale * motion.scale * edge.scale,
     pop: motion.pop
   };
 }
@@ -117,7 +118,7 @@ function overlayDimensions(image) {
 function drawOverlay(target, clip, elapsed) {
   const image = assets.get(clip.asset)?.media;
   const { x, y, angle, scale, opacity, pop } = overlayPose(clip, elapsed, target.canvas);
-  if (pop <= 0) return;
+  if (pop <= 0 || scale <= 0 || opacity <= 0) return;
   target.save();
   target.globalAlpha *= opacity;
   target.translate(x, y);
@@ -219,6 +220,28 @@ function overlayInspector(clip, section, sliderField) {
   section.append(row);
   if (clip.overlayMotion) {
     sliderField('Motion speed (%)', clip.overlayMotionSpeed ?? 100, 25, 300, value => { clip.overlayMotionSpeed = value; }, '1');
+  }
+  if (clip.track === 'overlay') {
+    for (const [label, field, durationField, choices, durationLabel] of [
+      ['In', 'overlayIn', 'overlayInDuration', overlayInChoices, 'In length (s)'],
+      ['Out', 'overlayOut', 'overlayOutDuration', overlayOutChoices, 'Out length (s)']
+    ]) {
+      const edgeRow = document.createElement('label');
+      edgeRow.className = 'field visual-choice';
+      edgeRow.textContent = label;
+      const edgeChoice = document.createElement('select');
+      edgeChoice.add(new Option('None', ''));
+      for (const [text, value] of choices) edgeChoice.add(new Option(text, value));
+      edgeChoice.value = clip[field] ?? '';
+      edgeChoice.onchange = () => {
+        remember();
+        clip[field] = edgeChoice.value;
+        refresh();
+      };
+      edgeRow.append(edgeChoice);
+      section.append(edgeRow);
+      if (clip[field]) sliderField(durationLabel, clip[durationField] ?? .5, .1, 3, value => { clip[durationField] = value; }, '.1');
+    }
   }
   if (stickerArt[clip.preset]?.text) stickerTextFields(clip, section);
   if (clip.track === 'overlay' && overlayAnimationPresets.includes(clip.preset)) {
