@@ -884,7 +884,6 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   const bounds = bodyBoundsPx(body, edge);
   // The plume: the silhouette dragged up and out in many soft copies, so wisps leave the head, shoulders and arms alike.
   const plume = warpSurface(surface, 'lookSmokePlume', qw, qh);
-  plume.filter = 'blur(' + Math.max(1, unit * .03 * k * range) + 'px)';
   const centreX = (bounds.x + bounds.w / 2) * k;
   for (let i = 0; i < 14; i++) {
     const rise = i / 13;
@@ -893,8 +892,11 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
     plume.globalAlpha = (1 - rise * .6) * .7;
     plume.drawImage(mask.canvas, centreX * (1 - grow) + sway, -rise * unit * .5 * k * range - rise * qh * .03, qw * grow, qh * (1 + rise * .06));
   }
-  plume.filter = 'none';
   plume.globalAlpha = 1;
+  const soft = warpSurface(surface, 'lookSmokeSoft', qw, qh);
+  soft.filter = 'blur(' + Math.max(1, unit * .03 * k * range) + 'px)';
+  soft.drawImage(plume.canvas, 0, 0);
+  soft.filter = 'none';
   // Billowing texture scrolling upwards: three scales of the particle smoke texture.
   const cloud = warpSurface(surface, 'lookSmokeCloud', qw, qh);
   const layers = [[1, .32, .16, .014, 1], [2, .45, .22, -.018, 1], [1, .66, .3, .024, .9], [2, .95, .38, -.03, .8]];
@@ -913,8 +915,8 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   cloud.setTransform(1, 0, 0, 1, 0, 0);
   cloud.globalAlpha = 1;
   cloud.globalCompositeOperation = 'destination-in';
-  cloud.drawImage(plume.canvas, 0, 0);
-  cloud.drawImage(plume.canvas, 0, 0);
+  cloud.drawImage(soft.canvas, 0, 0);
+  cloud.drawImage(soft.canvas, 0, 0);
   // Thin smoke over the person so they stay visible.
   cloud.globalCompositeOperation = 'destination-out';
   cloud.globalAlpha = .8;
@@ -934,6 +936,8 @@ function drawSmokeBody(target, body, surface, edge, elapsed, opacity, geometry) 
   target.globalAlpha = opacity * .75;
   target.drawImage(shade.canvas, 0, 0, w, h);
   target.globalAlpha = opacity;
+  target.drawImage(cloud.canvas, 0, 0, w, h);
+  target.globalAlpha = opacity * .6;
   target.drawImage(cloud.canvas, 0, 0, w, h);
   target.restore();
 }
@@ -983,68 +987,50 @@ function warpShards() {
 function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry) {
   const { width: w, height: h } = target.canvas;
   const unit = Math.min(w, h);
-  const dbg = (n, c) => { if (!window.WD) return; c.getImageData(0,0,1,1); const t = performance.now(); (window.WT ??= {})[n] = (window.WT[n] ?? 0) + t - (window.WL ?? t); window.WL = t; };
-  window.WL = performance.now();
   const paintSource = ctx => drawBodyMedia(ctx, body);
-  const { rect, bounds, s } = bodyCropRect(body, edge, w, h);
+  const crop = bodyCropRect(body, edge, w, h);
+  const { rect, bounds } = crop;
+  const s = Math.min(crop.s, 560 / Math.max(rect.w, rect.h));
   const cw = Math.ceil(rect.w * s), ch = Math.ceil(rect.h * s);
   const cut = warpCutout(surface, 'warpCut', paintSource, body, edge, rect, s);
   const backdrop = bodyBackdrop(paintSource, body, edge, bounds);
-  dbg('cut', cut);
   const phase = (elapsed / 4.6) % 1;
   const apart = Math.sin(Math.PI * (phase < 0 ? phase + 1 : phase)) ** 1.2 * Math.min(1, opacity);
   const centre = [bounds.x + bounds.w * .5, bounds.y + bounds.h * .42];
-  // Where the person was: the surroundings, a little darker towards the middle, so the gaps read as depth behind the glass.
+  // One crop layer: where the person was (the surroundings, with a cool glass tint so the gaps are never black), then the shards.
+  const layer = warpSurface(surface, 'warpShatter', cw, ch);
   const fill = warpSurface(surface, 'warpFill', cw * .5, ch * .5);
   backdropFill(fill, rect, s * .5, body, edge, backdrop, 3);
-  fill.scale(.5, .5);
   fill.globalCompositeOperation = 'source-atop';
-  const depth = fill.createRadialGradient(cw / 2, ch * .45, 0, cw / 2, ch * .45, Math.max(cw, ch) * .6);
-  void 0;
-  depth.addColorStop(0, 'rgba(10,12,24,' + (.28 * apart) + ')');
-  depth.addColorStop(1, 'rgba(10,12,24,' + (.06 * apart) + ')');
-  fill.fillStyle = depth;
-  fill.fillRect(0, 0, cw, ch);
-  // Never a pure black void: the gaps keep a cool, lifted glass tint.
-  fill.fillStyle = 'rgba(88,100,132,' + (.42 * apart) + ')';
-  fill.fillRect(0, 0, cw, ch);
+  fill.fillStyle = 'rgba(88,100,132,' + (.4 * apart) + ')';
+  fill.fillRect(0, 0, cw * .5, ch * .5);
+  fill.fillStyle = 'rgba(10,12,24,' + (.2 * apart) + ')';
+  fill.fillRect(0, 0, cw * .5, ch * .5);
   fill.globalCompositeOperation = 'source-over';
-  dbg('fill', fill);
-  target.save();
-  target.imageSmoothingEnabled = true;
-  target.imageSmoothingQuality = 'high';
-  target.globalAlpha = opacity;
-  target.drawImage(fill.canvas, rect.x, rect.y, rect.w, rect.h);
+  layer.drawImage(fill.canvas, 0, 0, cw, ch);
+  layer.setTransform(s, 0, 0, s, -rect.x * s, -rect.y * s);
+  layer.imageSmoothingQuality = 'low';
+  layer.lineJoin = 'round';
   // Which shards actually hold person pixels (sampled on the matte), so empty ones are skipped.
-  dbg('fillplace', target);
   const q = edge.q;
   const coverage = shard => {
     if (!q) return 1;
     const xs = shard.polygon.map(p => p[0]), ys = shard.polygon.map(p => p[1]);
-    const toQ = (px, py) => {
-      const [bx0, by0, bx1, by1] = edge.box;
-      return [(bx0 + (px) * (bx1 - bx0)) * edge.w, (by0 + (py) * (by1 - by0)) * edge.h];
-    };
+    const [bx0, by0, bx1, by1] = edge.box;
     let hit = 0, total = 0;
     for (let a = 0; a <= 4; a++) {
       for (let b = 0; b <= 4; b++) {
-        const px = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * a / 4;
-        const py = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * b / 4;
-        const [qx, qy] = toQ(px, py);
-        const ix = Math.min(edge.w - 1, Math.max(0, Math.round(qx))), iy = Math.min(edge.h - 1, Math.max(0, Math.round(qy)));
+        const u = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * a / 4;
+        const v = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * b / 4;
+        const ix = Math.min(edge.w - 1, Math.max(0, Math.round((bx0 + u * (bx1 - bx0)) * edge.w)));
+        const iy = Math.min(edge.h - 1, Math.max(0, Math.round((by0 + v * (by1 - by0)) * edge.h)));
         total++;
         if (q[iy * edge.w + ix] >= .5) hit++;
       }
     }
     return hit / total;
   };
-  const lineWidth = Math.max(1, unit * .0022);
-  let pieceW = 2, pieceH = 2;
-  for (const shard of warpShards()) {
-    pieceW = Math.max(pieceW, Math.ceil(Math.max(...shard.polygon.map(p => p[0])) * bounds.w - Math.min(...shard.polygon.map(p => p[0])) * bounds.w) + 4);
-    pieceH = Math.max(pieceH, Math.ceil(Math.max(...shard.polygon.map(p => p[1])) * bounds.h - Math.min(...shard.polygon.map(p => p[1])) * bounds.h) + 4);
-  }
-  dbg('pre', target);
+  const lineWidth = Math.max(1.2, unit * .0024);
   for (const shard of warpShards()) {
     if (coverage(shard) < .1) continue;
     const px = shard.polygon.map(([u, v]) => [bounds.x + u * bounds.w, bounds.y + v * bounds.h]);
@@ -1060,61 +1046,50 @@ function drawShatterBody(target, body, surface, edge, elapsed, opacity, geometry
     const move = apart * unit * .085 * shard.power * geometry.range * (.5 + length / Math.max(bounds.w, bounds.h));
     const minX = Math.min(...px.map(p => p[0])), minY = Math.min(...px.map(p => p[1]));
     const maxX = Math.max(...px.map(p => p[0])), maxY = Math.max(...px.map(p => p[1]));
-    const sw = Math.max(2, Math.ceil(maxX - minX + 4)), sh = Math.max(2, Math.ceil(maxY - minY + 4));
-    const piece = warpSurface(surface, 'warpShard', pieceW, pieceH);
-    piece.imageSmoothingQuality = 'low';
-    piece.save();
-    piece.translate(2 - minX, 2 - minY);
-    piece.beginPath();
-    px.forEach(([x, y], i) => piece[i ? 'lineTo' : 'moveTo'](x, y));
-    piece.closePath();
-    piece.clip();
+    layer.save();
+    layer.translate(cx + dx * move, cy + dy * move + apart * apart * unit * .03 * shard.power);
+    layer.rotate(shard.spin * apart * geometry.range);
+    layer.translate(-cx, -cy);
+    layer.beginPath();
+    px.forEach(([x, y], i) => layer[i ? 'lineTo' : 'moveTo'](x, y));
+    layer.closePath();
+    layer.save();
+    layer.clip();
     // The person's own pixels, refracted: each shard shows its piece slightly magnified and shifted, as through thick glass.
     const zoom = 1 + (.02 + apart * .05) * (1 + shard.lens);
-    piece.translate(cx, cy);
-    piece.scale(zoom, zoom);
-    piece.translate(-cx - dx * apart * unit * .004, -cy - dy * apart * unit * .004);
+    layer.translate(cx - dx * apart * unit * .004, cy - dy * apart * unit * .004);
+    layer.scale(zoom, zoom);
+    layer.translate(-cx, -cy);
     const pad = Math.max(maxX - minX, maxY - minY) * .12 + 4;
     const sx0 = Math.max(0, Math.floor((minX - pad - rect.x) * s)), sy0 = Math.max(0, Math.floor((minY - pad - rect.y) * s));
     const sx1 = Math.min(cw, Math.ceil((maxX + pad - rect.x) * s)), sy1 = Math.min(ch, Math.ceil((maxY + pad - rect.y) * s));
-    if (sx1 > sx0 && sy1 > sy0) piece.drawImage(cut.canvas, sx0, sy0, sx1 - sx0, sy1 - sy0, rect.x + sx0 / s, rect.y + sy0 / s, (sx1 - sx0) / s, (sy1 - sy0) / s);
-    piece.restore();
-    // Edges only over the person: thin bright rims (light on one side, a cool refraction fringe on the other).
-    piece.save();
-    piece.globalCompositeOperation = 'source-atop';
-    piece.translate(2 - minX, 2 - minY);
-    piece.lineJoin = 'round';
+    if (sx1 > sx0 && sy1 > sy0) layer.drawImage(cut.canvas, sx0, sy0, sx1 - sx0, sy1 - sy0, rect.x + sx0 / s, rect.y + sy0 / s, (sx1 - sx0) / s, (sy1 - sy0) / s);
+    layer.restore();
+    // Glass: a diagonal sheen per shard and thin bright rims, only over the person's pixels (source-atop keeps the gaps clean).
+    layer.globalCompositeOperation = 'source-atop';
     const dir = shard.tilt + apart * shard.spin * 2;
     const gx = Math.cos(dir) * (maxX - minX) * .6, gy = Math.sin(dir) * (maxY - minY) * .6;
-    const sheen = piece.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
+    const sheen = layer.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
     sheen.addColorStop(0, 'rgba(255,255,255,' + (.1 + apart * .3) + ')');
     sheen.addColorStop(.45, 'rgba(210,235,255,0)');
     sheen.addColorStop(1, 'rgba(160,205,255,' + (.06 + apart * .18) + ')');
-    piece.fillStyle = sheen;
-    piece.fillRect(minX, minY, maxX - minX, maxY - minY);
-    piece.beginPath();
-    px.forEach(([x, y], i) => piece[i ? 'lineTo' : 'moveTo'](x, y));
-    piece.closePath();
-    piece.lineWidth = lineWidth * 2.6;
-    piece.strokeStyle = 'rgba(120,190,255,' + (.18 + apart * .22) + ')';
-    piece.translate(lineWidth * .9, lineWidth * .9);
-    piece.stroke();
-    piece.translate(-lineWidth * .9, -lineWidth * .9);
-    piece.lineWidth = lineWidth * 1.1;
-    piece.strokeStyle = 'rgba(244,250,255,' + (.5 + apart * .45) + ')';
-    piece.stroke();
-    piece.restore();
-    target.save();
-    target.imageSmoothingQuality = 'low';
-    target.translate(cx + dx * move, cy + dy * move + apart * apart * unit * .03 * shard.power);
-    target.rotate(shard.spin * apart * geometry.range);
-    target.translate(-cx, -cy);
-    // A soft shadow under each lifted shard separates it from the gap.
-    target.globalAlpha = opacity;
-    target.drawImage(piece.canvas, minX - 2, minY - 2, sw, sh);
-    target.restore();
+    layer.fillStyle = sheen;
+    layer.fill();
+    layer.lineWidth = lineWidth * 2.4;
+    layer.strokeStyle = 'rgba(120,190,255,' + (.16 + apart * .2) + ')';
+    layer.stroke();
+    layer.lineWidth = lineWidth;
+    layer.strokeStyle = 'rgba(244,250,255,' + (.5 + apart * .45) + ')';
+    layer.stroke();
+    layer.globalCompositeOperation = 'source-over';
+    layer.restore();
   }
-  dbg('shards', target);
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  target.save();
+  target.imageSmoothingEnabled = true;
+  target.imageSmoothingQuality = 'low';
+  target.globalAlpha = opacity;
+  target.drawImage(layer.canvas, rect.x, rect.y, rect.w, rect.h);
   target.restore();
 }
 
